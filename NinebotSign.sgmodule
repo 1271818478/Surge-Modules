@@ -1,0 +1,11 @@
+#!name=九号出行自动签到
+#!desc=首次打开九号出行签到页自动保存凭据；之后每天 09:00 自动签到并通知结果。
+#!system=ios
+#!author=Jack
+
+[Script]
+九号出行获取凭据 = type=http-request,pattern=^https://cn-cbu-gateway\.ninebot\.com/portal/api/user-sign/v2/(status|sign)(?:\?.*)?$,requires-body=true,max-size=16384,timeout=10,script-path=https://raw.githubusercontent.com/1271818478/Surge-Modules/main/ninebot_sign.js
+九号出行自动签到 = type=cron,cronexp="0 9 * * *",wake-system=true,timeout=30,script-path=https://raw.githubusercontent.com/1271818478/Surge-Modules/main/ninebot_sign.js
+
+[MITM]
+hostname = %APPEND% cn-cbu-gateway.ninebot.com
