@@ -202,7 +202,7 @@ function main() {
     return;
   }
 
-  const token = args.token || "";
+  const token = args.token && args.token !== "YOUR_TOKEN" ? args.token : "";
   if (!token) {
     console.log("[Drivemby] active 模式缺少 token，未触发刷新");
     notify("Drivemby 未配置令牌", target.label, "请在模块参数中填写 token");
