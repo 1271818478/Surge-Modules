@@ -1,0 +1,17 @@
+#!name=Drivemby 指定目录自动刷新
+#!desc=识别 115 / 光鸭转存成功请求后，刷新 Drivemby 指定目录。默认 discover 模式只记录接口路径，不触发刷新；确认接口后再改 active 并填写 token。
+#!system=ios
+#!author=Jack
+#!arguments=mode:discover,token:,delay:8,debounce:60
+#!arguments-desc=mode: discover=只记录接口，active=转存成功后自动刷新；token: Drivemby API 令牌（仅 active 需要，只保存在本机）；delay: 转存成功后等待秒数；debounce: 同一网盘最小刷新间隔秒数
+
+[Script]
+Drivemby识别115分享转存 = type=http-response,pattern=^https://(?:[^/]+\.)?115(?:cdn)?\.com/(?:webapi/)?share/receive(?:\?.*)?$,requires-body=true,max-size=262144,timeout=30,argument=mode={{{mode}}}&token={{{token}}}&delay={{{delay}}}&debounce={{{debounce}}},script-path=https://raw.githubusercontent.com/1271818478/Surge-Modules/main/drivemby_refresh.js
+Drivemby识别115离线转存 = type=http-response,pattern=^https://115\.com/web/lixian/\?ct=lixian&ac=add_task_urls?(?:&.*)?$,requires-body=true,max-size=262144,timeout=30,argument=mode={{{mode}}}&token={{{token}}}&delay={{{delay}}}&debounce={{{debounce}}},script-path=https://raw.githubusercontent.com/1271818478/Surge-Modules/main/drivemby_refresh.js
+Drivemby识别光鸭云添加 = type=http-response,pattern=^https://api\.guangyapan\.com/cloudcollection/v1/create_task(?:\?.*)?$,requires-body=true,max-size=262144,timeout=30,argument=mode={{{mode}}}&token={{{token}}}&delay={{{delay}}}&debounce={{{debounce}}},script-path=https://raw.githubusercontent.com/1271818478/Surge-Modules/main/drivemby_refresh.js
+Drivemby识别光鸭分享转存 = type=http-response,pattern=^https://api\.guangyapan\.com/userres/v1/restore_share(?:\?.*)?$,requires-body=true,max-size=262144,timeout=30,argument=mode={{{mode}}}&token={{{token}}}&delay={{{delay}}}&debounce={{{debounce}}},script-path=https://raw.githubusercontent.com/1271818478/Surge-Modules/main/drivemby_refresh.js
+Drivemby接口发现115 = type=http-response,pattern=^https://(?:[^/]+\.)?115(?:cdn)?\.com/.*$,requires-body=false,timeout=10,argument=mode=discover,script-path=https://raw.githubusercontent.com/1271818478/Surge-Modules/main/drivemby_refresh.js
+Drivemby接口发现光鸭 = type=http-response,pattern=^https://api\.guangyapan\.com/.*$,requires-body=false,timeout=10,argument=mode=discover,script-path=https://raw.githubusercontent.com/1271818478/Surge-Modules/main/drivemby_refresh.js
+
+[MITM]
+hostname = %APPEND% api.guangyapan.com, 115.com, webapi.115.com, 115cdn.com, proapi.115.com
