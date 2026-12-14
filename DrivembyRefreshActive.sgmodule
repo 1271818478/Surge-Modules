@@ -1,0 +1,15 @@
+#!name=Drivemby 指定目录自动刷新（正式版）
+#!desc=识别 115 / 光鸭分享转存成功后，自动刷新 Drivemby 指定目录。token 只保存在本机模块参数中，不要发给任何人。
+#!system=ios
+#!author=Jack
+#!arguments=token
+#!arguments-desc=token: Drivemby API 令牌，只保存在本机
+
+[Script]
+Drivemby识别115分享转存 = type=http-response,pattern=^https://(?:[^/]+\.)?115(?:cdn)?\.com/.*(?:share/receive|clouddrive/share/sharepage/save)(?:\?.*)?$,requires-body=true,max-size=262144,timeout=30,argument=mode=active&token={{{token}}}&delay=8&debounce=60,script-path=https://raw.githubusercontent.com/1271818478/Surge-Modules/main/drivemby_refresh.js
+Drivemby识别115离线转存 = type=http-response,pattern=^https://115\.com/web/lixian/\?ct=lixian&ac=add_task_urls?(?:&.*)?$,requires-body=true,max-size=262144,timeout=30,argument=mode=active&token={{{token}}}&delay=8&debounce=60,script-path=https://raw.githubusercontent.com/1271818478/Surge-Modules/main/drivemby_refresh.js
+Drivemby识别光鸭云添加 = type=http-response,pattern=^https://api\.guangyapan\.com/cloudcollection/v1/create_task(?:\?.*)?$,requires-body=true,max-size=262144,timeout=30,argument=mode=active&token={{{token}}}&delay=8&debounce=60,script-path=https://raw.githubusercontent.com/1271818478/Surge-Modules/main/drivemby_refresh.js
+Drivemby识别光鸭分享转存 = type=http-response,pattern=^https://api\.guangyapan\.com/userres/v1/restore_share(?:\?.*)?$,requires-body=true,max-size=262144,timeout=30,argument=mode=active&token={{{token}}}&delay=8&debounce=60,script-path=https://raw.githubusercontent.com/1271818478/Surge-Modules/main/drivemby_refresh.js
+
+[MITM]
+hostname = %APPEND% api.guangyapan.com, 115.com, webapi.115.com, 115cdn.com, proapi.115.com
