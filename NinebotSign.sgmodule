@@ -7,9 +7,9 @@
 NinebotSignPanel = title="九号出行",content="点击刷新手动签到",style=info,script-name=九号出行手动签到
 
 [Script]
-九号出行获取凭据 = type=http-request,pattern=^https://cn-cbu-gateway\.ninebot\.com/portal/api/user-sign/v2/(status|sign)(?:\?.*)?$,requires-body=true,max-size=16384,timeout=10,argument="mode=capture",script-path=https://raw.githubusercontent.com/1271818478/Surge-Modules/main/ninebot_sign.js
-九号出行自动签到 = type=cron,cronexp="0 9 * * *",wake-system=true,timeout=30,argument="mode=sign",script-path=https://raw.githubusercontent.com/1271818478/Surge-Modules/main/ninebot_sign.js
-九号出行手动签到 = type=generic,timeout=30,argument="mode=sign",script-path=https://raw.githubusercontent.com/1271818478/Surge-Modules/main/ninebot_sign.js
+九号出行获取凭据 = type=http-request,pattern=^https://cn-cbu-gateway\.ninebot\.com/portal/api/user-sign/v2/(status|sign)(?:\?.*)?$,requires-body=true,max-size=16384,timeout=10,argument="mode=capture",script-path=https://raw.githubusercontent.com/1271818478/Surge-Modules/327060d214accca8aea1e77927d166b335017690/ninebot_sign.js
+九号出行自动签到 = type=cron,cronexp="0 9 * * *",wake-system=true,timeout=30,argument="mode=sign",script-path=https://raw.githubusercontent.com/1271818478/Surge-Modules/327060d214accca8aea1e77927d166b335017690/ninebot_sign.js
+九号出行手动签到 = type=generic,timeout=30,argument="mode=sign",script-path=https://raw.githubusercontent.com/1271818478/Surge-Modules/327060d214accca8aea1e77927d166b335017690/ninebot_sign.js
 
 [MITM]
 hostname = %APPEND% cn-cbu-gateway.ninebot.com
