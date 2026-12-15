@@ -1,9 +1,10 @@
 /*
  * 九号出行每日自动签到（Surge）
  *
- * 两种运行模式：
- * 1. http-request：打开九号出行签到页时，自动保存 Authorization 与 deviceId。
- * 2. cron / 手动运行：读取已保存凭据，查询状态；未签到时提交签到并复查。
+ * 三种运行模式（由模块 argument 明确区分）：
+ * 1. mode=capture：打开九号出行签到页时，自动保存 Authorization 与 deviceId。
+ * 2. mode=sign：cron 每天 09:00 或 generic 手动入口，读取已保存凭据并签到。
+ * 3. 无参数兼容模式：仅真实九号签到接口请求进入 capture；编辑器模拟请求进入 sign。
  *
  * 凭据只保存在 Surge 本地 $persistentStore，不写入脚本或日志。
  */
@@ -16,10 +17,20 @@ const DEFAULT_UA =
 
 let finished = false;
 
-function finish() {
+function finish(result) {
   if (finished) return;
   finished = true;
-  $done({});
+  $done(result || {});
+}
+
+function finishWithMessage(title, body, style) {
+  notify(title, body);
+  console.log("[九号签到] " + title + "：" + body);
+  if (typeof $input !== "undefined" && $input) {
+    finish({ title: title, content: body, style: style || "info" });
+  } else {
+    finish({});
+  }
 }
 
 function notify(title, body) {
@@ -188,11 +199,11 @@ function runSignIn() {
   const credentials = readCredentials();
 
   if (!credentials.authorization || !credentials.deviceId) {
-    notify(
+    finishWithMessage(
       "九号签到失败",
-      "尚未保存完整凭据，请先启用模块并在九号出行 App 打开一次签到页"
+      "尚未保存完整凭据，请先启用模块并在九号出行 App 打开一次签到页",
+      "error"
     );
-    finish();
     return;
   }
 
@@ -203,24 +214,26 @@ function runSignIn() {
     undefined,
     (statusError, statusResult) => {
       if (statusError) {
-        notify("九号签到失败", statusError.message);
-        finish();
+        finishWithMessage("九号签到失败", statusError.message, "error");
         return;
       }
 
       if (statusResult.code !== 0) {
-        notify(
+        finishWithMessage(
           "九号签到失败",
-          resultError(statusResult, "签到状态查询失败，凭据可能已失效")
+          resultError(statusResult, "签到状态查询失败，凭据可能已失效"),
+          "error"
         );
-        finish();
         return;
       }
 
       const statusData = statusResult.data || {};
       if (statusData.currentSignStatus === 1) {
-        notify("九号出行", signedMessage(statusData, "今天已经签到"));
-        finish();
+        finishWithMessage(
+          "九号出行",
+          signedMessage(statusData, "今天已经签到"),
+          "good"
+        );
         return;
       }
 
@@ -231,17 +244,16 @@ function runSignIn() {
         { deviceId: credentials.deviceId },
         (signError, signResult) => {
           if (signError) {
-            notify("九号签到失败", signError.message);
-            finish();
+            finishWithMessage("九号签到失败", signError.message, "error");
             return;
           }
 
           if (signResult.code !== 0) {
-            notify(
+            finishWithMessage(
               "九号签到失败",
-              resultError(signResult, "签到请求被服务器拒绝")
+              resultError(signResult, "签到请求被服务器拒绝"),
+              "error"
             );
-            finish();
             return;
           }
 
@@ -257,17 +269,18 @@ function runSignIn() {
                 verifyResult.data &&
                 verifyResult.data.currentSignStatus === 1
               ) {
-                notify(
+                finishWithMessage(
                   "九号出行",
-                  signedMessage(verifyResult.data, "签到成功")
+                  signedMessage(verifyResult.data, "签到成功"),
+                  "good"
                 );
               } else {
-                notify(
+                finishWithMessage(
                   "九号出行",
-                  "签到请求已提交，但复查未确认，请打开 App 核实"
+                  "签到请求已提交，但复查未确认，请打开 App 核实",
+                  "alert"
                 );
               }
-              finish();
             }
           );
         }
@@ -276,16 +289,63 @@ function runSignIn() {
   );
 }
 
+function determineMode() {
+  const explicitMode = argumentValue("mode").toLowerCase();
+  if (explicitMode === "capture" || explicitMode === "sign") {
+    return explicitMode;
+  }
+
+  const scriptType =
+    typeof $script !== "undefined" && $script && $script.type
+      ? String($script.type).toLowerCase()
+      : "";
+  if (scriptType === "http-request") return "capture";
+  if (scriptType === "cron" || scriptType === "generic") return "sign";
+
+  const requestUrl =
+    typeof $request !== "undefined" && $request && $request.url
+      ? String($request.url)
+      : "";
+  if (
+    /^https:\/\/cn-cbu-gateway\.ninebot\.com\/portal\/api\/user-sign\/v2\/(status|sign)(?:\?.*)?$/.test(
+      requestUrl
+    )
+  ) {
+    return "capture";
+  }
+
+  // Surge 脚本编辑器会注入模拟 $request；它不是九号真实接口，
+  // 因此按手动签到处理，避免误入获取凭据模式。
+  return "sign";
+}
+
+const MODE = determineMode();
+
 try {
-  if (typeof $request !== "undefined" && $request && $request.url) {
+  const scriptType =
+    typeof $script !== "undefined" && $script && $script.type
+      ? String($script.type)
+      : "unknown";
+  const trigger =
+    typeof $trigger !== "undefined" && $trigger ? String($trigger) : "auto";
+  console.log(
+    "[九号签到] 开始运行 mode=" + MODE + " type=" + scriptType + " trigger=" + trigger
+  );
+
+  if (MODE === "capture") {
     captureCredentials();
   } else {
     runSignIn();
   }
 } catch (error) {
   console.log("[九号签到] 脚本异常：" + String(error));
-  if (typeof $request === "undefined" || !$request) {
-    notify("九号签到失败", "脚本异常，请查看 Surge 脚本日志");
+  if (MODE !== "capture") {
+    finishWithMessage(
+      "九号签到失败",
+      "脚本异常，请查看 Surge 脚本日志",
+      "error"
+    );
+  } else {
+    finish({});
   }
-  finish();
 }
