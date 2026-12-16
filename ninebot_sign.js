@@ -7,6 +7,7 @@
  * 3. 无参数兼容模式：仅真实九号签到接口请求进入 capture；编辑器模拟请求进入 sign。
  *
  * 凭据只保存在 Surge 本地 $persistentStore，不写入脚本或日志。
+ * 版本：2026-12-16 retry-v2（网络断连自动重试，最多 5 次）
  */
 
 const STORE_KEY = "ninebot_sign_credentials_v1";
@@ -195,6 +196,14 @@ function signedMessage(data, prefix) {
   return prefix + days;
 }
 
+const MAX_ATTEMPTS = 5;
+const RETRY_DELAYS_MS = [2000, 5000, 10000, 15000];
+
+function isNetworkError(error) {
+  const message = String((error && error.message) || error || "");
+  return /socket|timed? ?out|network|connection|closed|reset|unreachable|dns|ssl|tls/i.test(message);
+}
+
 function runSignIn() {
   const credentials = readCredentials();
 
@@ -207,16 +216,34 @@ function runSignIn() {
     return;
   }
 
+  attemptSignIn(credentials, 1);
+}
+
+function attemptSignIn(credentials, attempt) {
+  function fail(error) {
+    if (isNetworkError(error) && attempt < MAX_ATTEMPTS) {
+      const delay = RETRY_DELAYS_MS[attempt - 1] || 5000;
+      console.log(
+        "[九号签到] 第 " + attempt + " 次连接失败：" + error.message +
+        "，" + delay / 1000 + " 秒后重试"
+      );
+      setTimeout(() => attemptSignIn(credentials, attempt + 1), delay);
+      return;
+    }
+    finishWithMessage(
+      "九号签到失败",
+      error.message + (attempt > 1 ? "（已重试 " + attempt + " 次）" : ""),
+      "error"
+    );
+  }
+
   request(
     "get",
     "/status?t=" + Date.now(),
     credentials,
     undefined,
     (statusError, statusResult) => {
-      if (statusError) {
-        finishWithMessage("九号签到失败", statusError.message, "error");
-        return;
-      }
+      if (statusError) { fail(statusError); return; }
 
       if (statusResult.code !== 0) {
         finishWithMessage(
@@ -243,16 +270,31 @@ function runSignIn() {
         credentials,
         { deviceId: credentials.deviceId },
         (signError, signResult) => {
-          if (signError) {
-            finishWithMessage("九号签到失败", signError.message, "error");
-            return;
-          }
+          if (signError) { fail(signError); return; }
 
           if (signResult.code !== 0) {
-            finishWithMessage(
-              "九号签到失败",
-              resultError(signResult, "签到请求被服务器拒绝"),
-              "error"
+            // 若上一次 POST 实际已成功但响应丢失，重查状态确认，避免误报失败。
+            request(
+              "get",
+              "/status?t=" + Date.now(),
+              credentials,
+              undefined,
+              (recheckError, recheckResult) => {
+                if (!recheckError && recheckResult.code === 0 &&
+                    recheckResult.data && recheckResult.data.currentSignStatus === 1) {
+                  finishWithMessage(
+                    "九号出行",
+                    signedMessage(recheckResult.data, "今天已经签到"),
+                    "good"
+                  );
+                } else {
+                  finishWithMessage(
+                    "九号签到失败",
+                    resultError(signResult, "签到请求被服务器拒绝"),
+                    "error"
+                  );
+                }
+              }
             );
             return;
           }
@@ -274,6 +316,8 @@ function runSignIn() {
                   signedMessage(verifyResult.data, "签到成功"),
                   "good"
                 );
+              } else if (verifyError) {
+                fail(verifyError);
               } else {
                 finishWithMessage(
                   "九号出行",
