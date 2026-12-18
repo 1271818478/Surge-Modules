@@ -53,8 +53,13 @@ function mergeCookie(oldStr, newStr) {
   return buildCookie(merged);
 }
 
+// 手动开关：模块/插件设置里的「抓取Cookie」开关，关掉后不再抓取（默认开）
+const CAPTURE_ON = !(typeof $argument !== "undefined" && $argument && /capture=(false|0|off)/i.test(String($argument)));
+
 // ---------- 抓 Cookie 模式（打开 App 进会员中心触发） ----------
 if (typeof $request !== "undefined" && $request && $request.url) {
+  if (!CAPTURE_ON) { done({}); }
+  else {
   const headers = $request.headers || {};
   const cookie = headers["Cookie"] || headers["cookie"] || "";
   const ua = headers["User-Agent"] || headers["user-agent"] || "";
@@ -71,6 +76,7 @@ if (typeof $request !== "undefined" && $request && $request.url) {
     console.log("[tenvideo] captured from " + $request.url.split("/")[2] + ", merged length=" + merged.length);
   }
   done({});
+  }
 } else {
   signIn();
 }
