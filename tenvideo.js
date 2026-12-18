@@ -104,6 +104,7 @@ async function signIn() {
     const vuid = pick(obj, "vuid").value;
     const sess = pick(obj, "session").value;
     const rt = pick(obj, "refresh").value;
+    console.log("[tenvideo] refresh fields: vuid=" + pick(obj,"vuid").field + " session=" + pick(obj,"session").field + " refresh=" + pick(obj,"refresh").field);
     if (vuid && sess && rt) {
       try {
         const r = await httpRequest("post", {
@@ -131,7 +132,7 @@ async function signIn() {
         console.log("[tenvideo] refresh failed: " + e);
       }
     } else {
-      console.log("[tenvideo] missing refresh fields, try sign-in with existing session");
+      console.log("[tenvideo] missing refresh fields, fields=" + Object.keys(obj).filter(k=>/session|refresh|token|userid|openid|login/i.test(k)).join(","));
     }
 
     // 2) 签到
@@ -142,8 +143,8 @@ async function signIn() {
     const text = r.data;
     console.log("[tenvideo] CheckIn resp: " + text.slice(0, 300));
     const score = /check_in_score"\s*:\s*(\d+)/.exec(text);
-    if (score) notify("腾讯视频签到", "签到成功", "获得 " + score[1] + " V力值");
-    else if (/already|已签到|重复/.test(text)) notify("腾讯视频签到", "今天已签到", "");
+    if (/has check|already|已签到|重复|-2002/.test(text)) notify("腾讯视频签到", "今天已签到", "");
+    else if (score && Number(score[1]) > 0) notify("腾讯视频签到", "签到成功", "获得 " + score[1] + " V力值");
     else if (/未登录|登录|auth|verify/i.test(text)) notify("腾讯视频签到", "登录已失效", "打开腾讯视频 App 进会员中心重新抓取 Cookie");
     else notify("腾讯视频签到", "签到完成", "接口已返回，请到会员中心确认（非 VIP 可能无奖励）");
   } catch (e) {

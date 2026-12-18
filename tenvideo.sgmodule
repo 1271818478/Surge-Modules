@@ -6,9 +6,9 @@
 #!arguments-desc=抓取Cookie开关：打开后，进腾讯视频 App 会员中心自动抓取登录信息；抓到后可关掉，签到不受影响。
 
 [Script]
-腾讯视频抓Cookie = type=http-request, pattern=^https?:\/\/(vip|pbaccess|access|film|activity)\.video\.qq\.com\/, requires-body=false, script-path=https://raw.githubusercontent.com/1271818478/Surge-Modules/main/tenvideo.js?v=7, argument=capture={{{capture}}}, timeout=10
-腾讯视频抓取面板 = type=generic, script-path=https://raw.githubusercontent.com/1271818478/Surge-Modules/main/tenvideo-panel.js?v=7, timeout=10
-腾讯视频签到 = type=cron, cronexp=5 8 * * *, wake-system=true, script-path=https://raw.githubusercontent.com/1271818478/Surge-Modules/main/tenvideo.js?v=7, timeout=60
+腾讯视频抓Cookie = type=http-request, pattern=^https?:\/\/(vip|pbaccess|access|film|activity)\.video\.qq\.com\/, requires-body=false, script-path=https://raw.githubusercontent.com/1271818478/Surge-Modules/main/tenvideo.js?v=8, argument=capture={{{capture}}}, timeout=10
+腾讯视频抓取面板 = type=generic, script-path=https://raw.githubusercontent.com/1271818478/Surge-Modules/main/tenvideo-panel.js?v=8, timeout=10
+腾讯视频签到 = type=cron, cronexp=5 8 * * *, wake-system=true, script-path=https://raw.githubusercontent.com/1271818478/Surge-Modules/main/tenvideo.js?v=8, timeout=60
 
 [Panel]
 腾讯视频抓取开关 = script-name=腾讯视频抓取面板, update-interval=60
