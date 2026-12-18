@@ -1,0 +1,11 @@
+#!name=腾讯视频自动签到
+#!desc=打开腾讯视频网页登录后自动抓 Cookie，每天 08:05 自动签到并通知。需要开启 MITM 并信任证书。签到奖励通常需要 VIP。
+#!author=Fabio
+#!category=签到
+
+[Script]
+腾讯视频抓Cookie = type=http-request, pattern=^https?:\/\/access\.video\.qq\.com\/user\/auth_refresh, requires-body=false, script-path=https://raw.githubusercontent.com/1271818478/Surge-Modules/main/tenvideo.js, timeout=10
+腾讯视频签到 = type=cron, cronexp=5 8 * * *, wake-system=true, script-path=https://raw.githubusercontent.com/1271818478/Surge-Modules/main/tenvideo.js, timeout=60
+
+[MITM]
+hostname = %APPEND% access.video.qq.com, vip.video.qq.com, *.video.qq.com
