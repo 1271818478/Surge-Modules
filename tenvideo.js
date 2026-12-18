@@ -57,7 +57,7 @@ function mergeCookie(oldStr, newStr) {
 const CAPTURE_ON = !(typeof $argument !== "undefined" && $argument && /capture=(false|0|off)/i.test(String($argument)));
 
 // ---------- 抓 Cookie 模式（打开 App 进会员中心触发） ----------
-if (typeof $request !== "undefined" && $request && $request.url) {
+if (typeof $request !== "undefined" && $request && $request.url && /video\.qq\.com/.test($request.url)) {
   if (!CAPTURE_ON) { done({}); }
   else {
   const headers = $request.headers || {};
