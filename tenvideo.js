@@ -54,7 +54,9 @@ function mergeCookie(oldStr, newStr) {
 }
 
 // 手动开关：模块/插件设置里的「抓取Cookie」开关，关掉后不再抓取（默认开）
-const CAPTURE_ON = !(typeof $argument !== "undefined" && $argument && /capture=(false|0|off)/i.test(String($argument)));
+const ARG_OFF = typeof $argument !== "undefined" && $argument && /capture=(false|0|off)/i.test(String($argument));
+const STORE_VAL = read("tenvideo_capture_on");
+const CAPTURE_ON = !ARG_OFF && (STORE_VAL === null || STORE_VAL === undefined || STORE_VAL === "1");
 
 // ---------- 抓 Cookie 模式（打开 App 进会员中心触发） ----------
 if (typeof $request !== "undefined" && $request && $request.url && /video\.qq\.com/.test($request.url)) {
