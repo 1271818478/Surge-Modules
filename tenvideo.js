@@ -92,11 +92,10 @@ function httpRequest(method, options) {
 
 async function signIn() {
   let cookie = read(KEY_COOKIE);
+  console.log("[tenvideo] 手动/定时运行，Cookie状态：" + (cookie ? "已有（长度" + cookie.length + "），开始签到" : "还没有，请先打开抓取开关进腾讯视频 App 会员中心"));
+  if (!cookie) notify("腾讯视频签到", "还没有 Cookie", "打开抓取开关，进腾讯视频 App → 我的 → 视频VIP 会员中心");
   const ua = read(KEY_UA) || "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148";
-  if (!cookie) {
-    notify("腾讯视频签到", "还没有 Cookie", "打开腾讯视频 App → 我的 → 视频VIP 进会员中心抓取一次");
-    return done();
-  }
+  if (!cookie) return done();
   try {
     // 1) 续期：refresh_token 换新 vusession
     let obj = parseCookie(cookie);
