@@ -62,6 +62,27 @@ const CAPTURE_ON = !ARG_OFF && (STORE_VAL === null || STORE_VAL === undefined ||
 if (typeof $request !== "undefined" && $request && $request.url && /video\.qq\.com/.test($request.url)) {
   if (!CAPTURE_ON) { done({}); }
   else {
+  // App/网页自己续期时，把 NewRefresh 请求体存下来，签到时可回放续期
+  if (/NewRefresh/.test($request.url) && $request.body) {
+    write($request.body, "tenvideo_refresh_body");
+    if (cookie) write(cookie, "tenvideo_refresh_cookie");
+    console.log("[tenvideo] saved NewRefresh body for replay");
+  }
+  // 续期响应收割：把滚动后的 vusession 收下来
+  if (typeof $response !== "undefined" && $response && $response.body && /Refresh/.test($request.url)) {
+    try {
+      const d = JSON.parse($response.body); const data = d.data || d;
+      if (data.vusession) {
+        let merged2 = read(KEY_COOKIE) || cookie || "";
+        const o = parseCookie(merged2);
+        const sf = pick(o, "session").field || "vqq_vusession"; o[sf] = data.vusession;
+        const nrt = data.vurefresh || data.refresh_token;
+        if (nrt) { const rf = pick(o, "refresh").field || "vqq_refresh_token"; o[rf] = nrt; }
+        write(buildCookie(o), KEY_COOKIE);
+        console.log("[tenvideo] harvested renewed session from app");
+      }
+    } catch (e) {}
+  }
   const headers = $request.headers || {};
   const cookie = headers["Cookie"] || headers["cookie"] || "";
   const ua = headers["User-Agent"] || headers["user-agent"] || "";
@@ -133,6 +154,27 @@ async function signIn() {
       }
     } else {
       console.log("[tenvideo] missing refresh fields, fields=" + Object.keys(obj).filter(k=>/session|refresh|token|userid|openid|login/i.test(k)).join(","));
+    }
+
+    // 1b) Account/Refresh 失败时，回放抓到的 NewRefresh 请求续期
+    const webBody = read("tenvideo_refresh_body");
+    const webCookie = read("tenvideo_refresh_cookie");
+    if (webBody && webCookie) {
+      try {
+        const r = await httpRequest("post", {
+          url: "https://pbaccess.video.qq.com/trpc.video_account_login.web_login_trpc.WebLoginTrpc/NewRefresh",
+          headers: { Cookie: webCookie, "Content-Type": "application/json", Referer: "https://v.qq.com/", "User-Agent": ua },
+          body: webBody,
+        });
+        const d = JSON.parse(r.data || "{}"); const data = d.data || d;
+        if (data.vusession) {
+          obj = parseCookie(cookie);
+          const sf = pick(obj, "session").field || "vqq_vusession"; obj[sf] = data.vusession;
+          if (data.refresh_token) { const rf = pick(obj, "refresh").field || "vqq_refresh_token"; obj[rf] = data.refresh_token; }
+          cookie = buildCookie(obj); write(cookie, KEY_COOKIE);
+          console.log("[tenvideo] session refreshed via NewRefresh replay");
+        } else console.log("[tenvideo] NewRefresh replay no session: " + r.data.slice(0, 200));
+      } catch (e) { console.log("[tenvideo] NewRefresh replay failed: " + e); }
     }
 
     // 2) 签到
