@@ -4,8 +4,8 @@
 #!category=签到
 
 [Script]
-腾讯视频抓Cookie = type=http-request, pattern=^https?:\/\/access\.video\.qq\.com\/user\/auth_refresh, requires-body=false, script-path=https://raw.githubusercontent.com/1271818478/Surge-Modules/main/tenvideo.js, timeout=10
+腾讯视频抓Cookie = type=http-request, pattern=^https?:\/\/(access\.video\.qq\.com\/user\/auth_refresh|pbaccess\.video\.qq\.com\/.*NewRefresh|vip\.video\.qq\.com\/.*), requires-body=false, script-path=https://raw.githubusercontent.com/1271818478/Surge-Modules/main/tenvideo.js, timeout=10
 腾讯视频签到 = type=cron, cronexp=5 8 * * *, wake-system=true, script-path=https://raw.githubusercontent.com/1271818478/Surge-Modules/main/tenvideo.js, timeout=60
 
 [MITM]
-hostname = %APPEND% access.video.qq.com, vip.video.qq.com, *.video.qq.com
+hostname = %APPEND% access.video.qq.com, pbaccess.video.qq.com, vip.video.qq.com, *.video.qq.com

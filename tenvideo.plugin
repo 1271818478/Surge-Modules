@@ -4,8 +4,8 @@
 #!icon=https://v.qq.com/favicon.ico
 
 [Script]
-http-request ^https?:\/\/access\.video\.qq\.com\/user\/auth_refresh script-path=https://raw.githubusercontent.com/1271818478/Surge-Modules/main/tenvideo.js, tag=腾讯视频抓Cookie, timeout=10
+http-request ^https?:\/\/(access\.video\.qq\.com\/user\/auth_refresh|pbaccess\.video\.qq\.com\/.*NewRefresh|vip\.video\.qq\.com\/.*) script-path=https://raw.githubusercontent.com/1271818478/Surge-Modules/main/tenvideo.js, tag=腾讯视频抓Cookie, timeout=10
 cron "5 8 * * *" script-path=https://raw.githubusercontent.com/1271818478/Surge-Modules/main/tenvideo.js, tag=腾讯视频签到, timeout=60
 
 [MitM]
-hostname = access.video.qq.com, vip.video.qq.com, *.video.qq.com
+hostname = access.video.qq.com, pbaccess.video.qq.com, vip.video.qq.com, *.video.qq.com
