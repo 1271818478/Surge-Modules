@@ -62,6 +62,9 @@ const CAPTURE_ON = !ARG_OFF && (STORE_VAL === null || STORE_VAL === undefined ||
 if (typeof $request !== "undefined" && $request && $request.url && /video\.qq\.com/.test($request.url)) {
   if (!CAPTURE_ON) { done({}); }
   else {
+  const headers = $request.headers || {};
+  const cookie = headers["Cookie"] || headers["cookie"] || "";
+  const ua = headers["User-Agent"] || headers["user-agent"] || "";
   // App/网页自己续期时，把 NewRefresh 请求体存下来，签到时可回放续期
   if (/NewRefresh/.test($request.url) && $request.body) {
     write($request.body, "tenvideo_refresh_body");
@@ -83,9 +86,6 @@ if (typeof $request !== "undefined" && $request && $request.url && /video\.qq\.c
       }
     } catch (e) {}
   }
-  const headers = $request.headers || {};
-  const cookie = headers["Cookie"] || headers["cookie"] || "";
-  const ua = headers["User-Agent"] || headers["user-agent"] || "";
   const obj = parseCookie(cookie);
   if (pick(obj, "session").value || pick(obj, "refresh").value) {
     const old = read(KEY_COOKIE) || "";
@@ -126,6 +126,7 @@ async function signIn() {
     const sess = pick(obj, "session").value;
     const rt = pick(obj, "refresh").value;
     console.log("[tenvideo] refresh fields: vuid=" + pick(obj,"vuid").field + " session=" + pick(obj,"session").field + " refresh=" + pick(obj,"refresh").field);
+    let refreshed = false;
     if (vuid && sess && rt) {
       try {
         const r = await httpRequest("post", {
@@ -145,6 +146,7 @@ async function signIn() {
           if (newRt) { const rf = pick(obj, "refresh").field || "vqq_refresh_token"; obj[rf] = newRt; }
           cookie = buildCookie(obj);
           write(cookie, KEY_COOKIE);
+          refreshed = true;
           console.log("[tenvideo] session refreshed");
         } else {
           console.log("[tenvideo] refresh no session: " + r.data.slice(0, 200));
@@ -159,7 +161,7 @@ async function signIn() {
     // 1b) Account/Refresh 失败时，回放抓到的 NewRefresh 请求续期
     const webBody = read("tenvideo_refresh_body");
     const webCookie = read("tenvideo_refresh_cookie");
-    if (webBody && webCookie) {
+    if (!refreshed && webBody && webCookie) {
       try {
         const r = await httpRequest("post", {
           url: "https://pbaccess.video.qq.com/trpc.video_account_login.web_login_trpc.WebLoginTrpc/NewRefresh",
