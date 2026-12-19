@@ -7,7 +7,7 @@
 // 原理：会员中心是 WebView，请求 vip.video.qq.com 时 Cookie 带全套登录凭据，拦截保存；
 //       签到前用 refresh_token 调 Account/Refresh 换新 vusession（只有约 2 小时寿命）。
 
-const VERSION = "v15";
+const VERSION = "v16";
 const KEY_COOKIE = "tenvideo_cookie";
 const KEY_UA = "tenvideo_ua";
 const REFRESH_URL = "https://pbaccess.video.qq.com/trpc.anywhere_door.account.Account/Refresh?vplatform=5";
@@ -92,11 +92,14 @@ if (typeof $request !== "undefined" && $request && $request.url && /video\.qq\.c
       notify("腾讯视频签到", "还差一步", "登录成功后再刷新一次 v.qq.com 页面，抓已登录的续期凭据");
     }
   }
-  // v15: refreshCookie 从登录后普通页面接口抓全套 cookie（对齐 WowYiJiu 的 HotRank 做法）
-  if (/HotRank/.test($request.url) && cookie && /vqq_vusession=|vusession=/.test(cookie)) {
-    write(cookie, "tenvideo_refresh_cookie");
-    console.log("[tenvideo] " + VERSION + " saved refresh cookie from HotRank, len=" + cookie.length);
-    if (read("tenvideo_refresh_body")) notify("腾讯视频签到", "续期凭据已获取", "两步都完成了，手动运行一次脚本，日志出现 NewRefresh replay 成功即合格");
+  // v16: refreshCookie 从登录后普通页面接口抓全套 cookie（HotRank 或任意 pbaccess 已登录请求，取更长的）
+  if (cookie && /vqq_vusession=|v_vusession=|vusession=/.test(cookie) && (/HotRank/.test($request.url) || /pbaccess/.test(host))) {
+    const oldRc = read("tenvideo_refresh_cookie") || "";
+    if (cookie.length >= oldRc.length) {
+      write(cookie, "tenvideo_refresh_cookie");
+      console.log("[tenvideo] " + VERSION + " saved refresh cookie len=" + cookie.length + " from " + host);
+      if (read("tenvideo_refresh_body")) notify("腾讯视频签到", "续期凭据已获取", "两步都完成了，手动运行一次脚本，日志出现 NewRefresh replay 成功即合格");
+    }
   }
   // 续期响应收割：把滚动后的 vusession 收下来
   if (typeof $response !== "undefined" && $response && $response.body && /Refresh/.test($request.url)) {
@@ -213,26 +216,35 @@ async function signIn() {
     const webBody = read("tenvideo_refresh_body");
     const webCookie = read("tenvideo_refresh_cookie");
     if (!refreshed && webBody && webCookie) {
-      try {
-        const wc = parseCookie(webCookie);
-        console.log("[tenvideo] NewRefresh replay, webCookie len=" + webCookie.length + " fields=" + Object.keys(wc).filter(k=>/session|refresh|token|userid|openid/i.test(k)).join(","));
-        const r = await httpRequest("post", {
-          url: "https://pbaccess.video.qq.com/trpc.video_account_login.web_login_trpc.WebLoginTrpc/NewRefresh",
-          headers: { Cookie: webCookie, "Content-Type": "text/plain;charset=utf-8", Accept: "application/json, text/plain, */*", Origin: "https://v.qq.com", Referer: "https://v.qq.com/", "User-Agent": read("tenvideo_refresh_ua") || ua },
-          body: webBody,
-        });
-        const d = JSON.parse(r.data || "{}"); const data = d.data || d;
-        const setCookie = (r.response.headers || {})["Set-Cookie"] || (r.response.headers || {})["set-cookie"] || "";
-        if (setCookie) write(mergeCookie(webCookie, setCookie.replace(/; (Path|Domain|Expires|Max-Age|HttpOnly|Secure)[^,]*/gi, "")), "tenvideo_refresh_cookie");
-        if (data.vusession) {
-          obj = parseCookie(cookie);
-          const sf = pick(obj, "session").field || "vqq_vusession"; obj[sf] = data.vusession;
-          if (data.refresh_token) { const rf = pick(obj, "refresh").field || "vqq_refresh_token"; obj[rf] = data.refresh_token; }
-          cookie = buildCookie(obj); write(cookie, KEY_COOKIE);
-          refreshed = true;
-          console.log("[tenvideo] session refreshed via NewRefresh replay");
-        } else console.log("[tenvideo] NewRefresh replay no session: " + r.data.slice(0, 200));
-      } catch (e) { console.log("[tenvideo] NewRefresh replay failed: " + e); }
+      const wc = parseCookie(webCookie);
+      let bodyType = "?"; try { bodyType = JSON.parse(webBody).type || "?"; } catch (e) {}
+      console.log("[tenvideo] NewRefresh replay, bodyType=" + bodyType + " webCookie len=" + webCookie.length + " fields=" + Object.keys(wc).filter(k=>/session|refresh|token|userid|openid/i.test(k)).join(","));
+      const attempts = [
+        { name: "webCookie", cookie: webCookie, ct: "text/plain;charset=utf-8" },
+        { name: "mergedCookie", cookie: mergeCookie(cookie, webCookie), ct: "text/plain;charset=utf-8" },
+        { name: "webCookie-json", cookie: webCookie, ct: "application/json" },
+      ];
+      for (const at of attempts) {
+        if (refreshed) break;
+        try {
+          const r = await httpRequest("post", {
+            url: "https://pbaccess.video.qq.com/trpc.video_account_login.web_login_trpc.WebLoginTrpc/NewRefresh",
+            headers: { Cookie: at.cookie, "Content-Type": at.ct, Accept: "application/json, text/plain, */*", Origin: "https://v.qq.com", Referer: "https://v.qq.com/", "User-Agent": read("tenvideo_refresh_ua") || ua },
+            body: webBody,
+          });
+          const d = JSON.parse(r.data || "{}"); const data = d.data || d;
+          const setCookie = (r.response.headers || {})["Set-Cookie"] || (r.response.headers || {})["set-cookie"] || "";
+          if (setCookie) write(mergeCookie(webCookie, setCookie.replace(/; (Path|Domain|Expires|Max-Age|HttpOnly|Secure)[^,]*/gi, "")), "tenvideo_refresh_cookie");
+          if (data.vusession) {
+            obj = parseCookie(cookie);
+            const sf = pick(obj, "session").field || "vqq_vusession"; obj[sf] = data.vusession;
+            if (data.refresh_token) { const rf = pick(obj, "refresh").field || "vqq_refresh_token"; obj[rf] = data.refresh_token; }
+            cookie = buildCookie(obj); write(cookie, KEY_COOKIE);
+            refreshed = true;
+            console.log("[tenvideo] session refreshed via NewRefresh replay (" + at.name + ")");
+          } else console.log("[tenvideo] NewRefresh replay " + at.name + " no session: " + r.data.slice(0, 160));
+        } catch (e) { console.log("[tenvideo] NewRefresh replay " + at.name + " failed: " + e); }
+      }
     }
 
     // 2) 签到
