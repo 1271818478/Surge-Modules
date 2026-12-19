@@ -1,13 +1,13 @@
 // 腾讯视频自动签到（Surge / Loon 通用，App 直接抓取版）
 // 作者：Fabio 为 Marc 定制，2026-12-18
 // 用法：1) 打开腾讯视频 App → 我的 → 点「视频VIP」进会员中心，收到「获取 Cookie 成功」；
-//       2) 再用手机浏览器打开 v.qq.com 登录同一账号，切桌面版刷新页面，收到「续期凭据已获取」
+//       2) 再用 Safari 无痕窗口打开 v.qq.com 登录同一账号，登录成功后再刷新一次页面（或点开任意视频），收到「续期凭据已获取」
 //          （这一步抓网页 NewRefresh 凭据，vusession 只有约2小时寿命，靠它每天续期，缺了第二天必失效）。
 //       两步都完成，之后每天 08:05 自动续期 + 签到。
 // 原理：会员中心是 WebView，请求 vip.video.qq.com 时 Cookie 带全套登录凭据，拦截保存；
 //       签到前用 refresh_token 调 Account/Refresh 换新 vusession（只有约 2 小时寿命）。
 
-const VERSION = "v14";
+const VERSION = "v15";
 const KEY_COOKIE = "tenvideo_cookie";
 const KEY_UA = "tenvideo_ua";
 const REFRESH_URL = "https://pbaccess.video.qq.com/trpc.anywhere_door.account.Account/Refresh?vplatform=5";
@@ -78,14 +78,25 @@ if (typeof $request !== "undefined" && $request && $request.url && /video\.qq\.c
   }
   const cookie = headers["Cookie"] || headers["cookie"] || "";
   const ua = headers["User-Agent"] || headers["user-agent"] || "";
-  // App/网页自己续期时，把 NewRefresh 请求体存下来，签到时可回放续期
+  // v15: 只保存已登录状态下页面自己发的 NewRefresh（请求 cookie 已含 vusession）。
+  // 登录瞬间那次 NewRefresh 是登录票据换 session，body 一次性、cookie 半登录，replay 必报 1110001。
   if (/NewRefresh/.test($request.url) && $request.body) {
-    const hadBody = !!read("tenvideo_refresh_body");
-    write($request.body, "tenvideo_refresh_body");
-    if (cookie) write(cookie, "tenvideo_refresh_cookie");
-    if (ua) write(ua, "tenvideo_refresh_ua");
-    if (!hadBody) notify("腾讯视频签到", "续期凭据已获取", "两步都完成了，之后每天会自动续期签到");
-    console.log("[tenvideo] " + VERSION + " saved NewRefresh body for replay");
+    const o = parseCookie(cookie);
+    if (o.vqq_vusession || o.vusession || o.v_vusession) {
+      write($request.body, "tenvideo_refresh_body");
+      if (ua) write(ua, "tenvideo_refresh_ua");
+      console.log("[tenvideo] " + VERSION + " saved NewRefresh body (post-login)");
+      if (read("tenvideo_refresh_cookie")) notify("腾讯视频签到", "续期凭据已获取", "两步都完成了，手动运行一次脚本，日志出现 NewRefresh replay 成功即合格");
+    } else {
+      console.log("[tenvideo] " + VERSION + " skip NewRefresh body: pre-login request, login then refresh page");
+      notify("腾讯视频签到", "还差一步", "登录成功后再刷新一次 v.qq.com 页面，抓已登录的续期凭据");
+    }
+  }
+  // v15: refreshCookie 从登录后普通页面接口抓全套 cookie（对齐 WowYiJiu 的 HotRank 做法）
+  if (/HotRank/.test($request.url) && cookie && /vqq_vusession=|vusession=/.test(cookie)) {
+    write(cookie, "tenvideo_refresh_cookie");
+    console.log("[tenvideo] " + VERSION + " saved refresh cookie from HotRank, len=" + cookie.length);
+    if (read("tenvideo_refresh_body")) notify("腾讯视频签到", "续期凭据已获取", "两步都完成了，手动运行一次脚本，日志出现 NewRefresh replay 成功即合格");
   }
   // 续期响应收割：把滚动后的 vusession 收下来
   if (typeof $response !== "undefined" && $response && $response.body && /Refresh/.test($request.url)) {
@@ -103,7 +114,9 @@ if (typeof $request !== "undefined" && $request && $request.url && /video\.qq\.c
     } catch (e) {}
   }
   const obj = parseCookie(cookie);
-  if (pick(obj, "session").value || pick(obj, "refresh").value) {
+  // v15: 网页/pbaccess 请求的 cookie 不 merge 进 App cookie，避免污染 session 和 UA
+  const isAppHost = /^(vip|film|activity)\.video\.qq\.com$/.test(host);
+  if (isAppHost && (pick(obj, "session").value || pick(obj, "refresh").value)) {
     const old = read(KEY_COOKIE) || "";
     const idBefore = pick(parseCookie(old), "vuid").value + "|" + pick(parseCookie(old), "refresh").value;
     const merged = mergeCookie(old, cookie);
@@ -201,12 +214,16 @@ async function signIn() {
     const webCookie = read("tenvideo_refresh_cookie");
     if (!refreshed && webBody && webCookie) {
       try {
+        const wc = parseCookie(webCookie);
+        console.log("[tenvideo] NewRefresh replay, webCookie len=" + webCookie.length + " fields=" + Object.keys(wc).filter(k=>/session|refresh|token|userid|openid/i.test(k)).join(","));
         const r = await httpRequest("post", {
           url: "https://pbaccess.video.qq.com/trpc.video_account_login.web_login_trpc.WebLoginTrpc/NewRefresh",
-          headers: { Cookie: webCookie, "Content-Type": "text/plain;charset=utf-8", Origin: "https://v.qq.com", Referer: "https://v.qq.com/", "User-Agent": read("tenvideo_refresh_ua") || ua },
+          headers: { Cookie: webCookie, "Content-Type": "text/plain;charset=utf-8", Accept: "application/json, text/plain, */*", Origin: "https://v.qq.com", Referer: "https://v.qq.com/", "User-Agent": read("tenvideo_refresh_ua") || ua },
           body: webBody,
         });
         const d = JSON.parse(r.data || "{}"); const data = d.data || d;
+        const setCookie = (r.response.headers || {})["Set-Cookie"] || (r.response.headers || {})["set-cookie"] || "";
+        if (setCookie) write(mergeCookie(webCookie, setCookie.replace(/; (Path|Domain|Expires|Max-Age|HttpOnly|Secure)[^,]*/gi, "")), "tenvideo_refresh_cookie");
         if (data.vusession) {
           obj = parseCookie(cookie);
           const sf = pick(obj, "session").field || "vqq_vusession"; obj[sf] = data.vusession;
