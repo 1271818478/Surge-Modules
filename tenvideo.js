@@ -1,10 +1,13 @@
 // 腾讯视频自动签到（Surge / Loon 通用，App 直接抓取版）
 // 作者：Fabio 为 Marc 定制，2026-12-18
-// 用法：装好模块/插件并开启 MITM 后，打开腾讯视频 App → 我的 → 点「视频VIP」进会员中心，
-//       收到「获取 Cookie 成功」通知即可。之后每天 08:05 自动续期 + 签到。
+// 用法：1) 打开腾讯视频 App → 我的 → 点「视频VIP」进会员中心，收到「获取 Cookie 成功」；
+//       2) 再用手机浏览器打开 v.qq.com 登录同一账号，切桌面版刷新页面，收到「续期凭据已获取」
+//          （这一步抓网页 NewRefresh 凭据，vusession 只有约2小时寿命，靠它每天续期，缺了第二天必失效）。
+//       两步都完成，之后每天 08:05 自动续期 + 签到。
 // 原理：会员中心是 WebView，请求 vip.video.qq.com 时 Cookie 带全套登录凭据，拦截保存；
 //       签到前用 refresh_token 调 Account/Refresh 换新 vusession（只有约 2 小时寿命）。
 
+const VERSION = "v12";
 const KEY_COOKIE = "tenvideo_cookie";
 const KEY_UA = "tenvideo_ua";
 const REFRESH_URL = "https://pbaccess.video.qq.com/trpc.anywhere_door.account.Account/Refresh?vplatform=5";
@@ -67,9 +70,11 @@ if (typeof $request !== "undefined" && $request && $request.url && /video\.qq\.c
   const ua = headers["User-Agent"] || headers["user-agent"] || "";
   // App/网页自己续期时，把 NewRefresh 请求体存下来，签到时可回放续期
   if (/NewRefresh/.test($request.url) && $request.body) {
+    const hadBody = !!read("tenvideo_refresh_body");
     write($request.body, "tenvideo_refresh_body");
     if (cookie) write(cookie, "tenvideo_refresh_cookie");
-    console.log("[tenvideo] saved NewRefresh body for replay");
+    if (!hadBody) notify("腾讯视频签到", "续期凭据已获取", "两步都完成了，之后每天会自动续期签到");
+    console.log("[tenvideo] " + VERSION + " saved NewRefresh body for replay");
   }
   // 续期响应收割：把滚动后的 vusession 收下来
   if (typeof $response !== "undefined" && $response && $response.body && /Refresh/.test($request.url)) {
@@ -96,7 +101,7 @@ if (typeof $request !== "undefined" && $request && $request.url && /video\.qq\.c
     if (ua) write(ua, KEY_UA);
     if (!old) notify("腾讯视频签到", "获取 Cookie 成功", "之后每天会自动签到，可手动运行一次脚本测试");
     else if (idBefore !== idAfter) notify("腾讯视频签到", "Cookie 已更新", "检测到账号或令牌变化，已保存新凭据");
-    console.log("[tenvideo] captured from " + $request.url.split("/")[2] + ", merged length=" + merged.length);
+    console.log("[tenvideo] " + VERSION + " captured from " + $request.url.split("/")[2] + ", merged length=" + merged.length);
   }
   done({});
   }
@@ -115,7 +120,7 @@ function httpRequest(method, options) {
 
 async function signIn() {
   let cookie = read(KEY_COOKIE);
-  console.log("[tenvideo] 手动/定时运行，Cookie状态：" + (cookie ? "已有（长度" + cookie.length + "），开始签到" : "还没有，请先打开抓取开关进腾讯视频 App 会员中心"));
+  console.log("[tenvideo] " + VERSION + " 手动/定时运行，Cookie状态：" + (cookie ? "已有（长度" + cookie.length + "），开始签到" : "还没有，请先打开抓取开关进腾讯视频 App 会员中心"));
   if (!cookie) notify("腾讯视频签到", "还没有 Cookie", "打开抓取开关，进腾讯视频 App → 我的 → 视频VIP 会员中心");
   const ua = read(KEY_UA) || "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148";
   if (!cookie) return done();
@@ -174,6 +179,7 @@ async function signIn() {
           const sf = pick(obj, "session").field || "vqq_vusession"; obj[sf] = data.vusession;
           if (data.refresh_token) { const rf = pick(obj, "refresh").field || "vqq_refresh_token"; obj[rf] = data.refresh_token; }
           cookie = buildCookie(obj); write(cookie, KEY_COOKIE);
+          refreshed = true;
           console.log("[tenvideo] session refreshed via NewRefresh replay");
         } else console.log("[tenvideo] NewRefresh replay no session: " + r.data.slice(0, 200));
       } catch (e) { console.log("[tenvideo] NewRefresh replay failed: " + e); }
@@ -185,11 +191,15 @@ async function signIn() {
       headers: { Cookie: cookie, Referer: "https://vip.video.qq.com/", "User-Agent": ua },
     });
     const text = r.data;
-    console.log("[tenvideo] CheckIn resp: " + text.slice(0, 300));
+    const status = r.response.status || r.response.statusCode || "?";
+    console.log("[tenvideo] CheckIn status=" + status + " resp: " + text.slice(0, 300));
     const score = /check_in_score"\s*:\s*(\d+)/.exec(text);
     if (/has check|already|已签到|重复|-2002/.test(text)) notify("腾讯视频签到", "今天已签到", "");
     else if (score && Number(score[1]) > 0) notify("腾讯视频签到", "签到成功", "获得 " + score[1] + " V力值");
-    else if (/未登录|登录|auth|verify/i.test(text)) notify("腾讯视频签到", "登录已失效", "打开腾讯视频 App 进会员中心重新抓取 Cookie");
+    else if (!text.trim() || /未登录|登录|auth|verify/i.test(text)) {
+      if (!refreshed && !webBody) notify("腾讯视频签到", "签到失败：缺续期凭据", "用浏览器打开 v.qq.com 登录同一账号，切桌面版刷新，收到「续期凭据已获取」后再手动运行一次");
+      else notify("腾讯视频签到", "登录已失效", "打开腾讯视频 App 进会员中心重新抓取，再用浏览器刷新 v.qq.com 补续期凭据");
+    }
     else notify("腾讯视频签到", "签到完成", "接口已返回，请到会员中心确认（非 VIP 可能无奖励）");
   } catch (e) {
     notify("腾讯视频签到", "签到失败", String(e).slice(0, 120));
