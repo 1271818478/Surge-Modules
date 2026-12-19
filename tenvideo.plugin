@@ -1,5 +1,5 @@
 #!name=腾讯视频自动签到
-#!desc=两步抓取：App 会员中心抓 Cookie + 浏览器 v.qq.com 桌面版刷新抓续期凭据，每天 08:05 自动续期签到并通知。需要开启 MITM 并信任证书。签到奖励通常需要 VIP。
+#!desc=v16 两步抓取：App 会员中心抓 Cookie + 浏览器 v.qq.com 桌面版刷新抓续期凭据，每天 08:05 自动续期签到并通知。需要开启 MITM 并信任证书。签到奖励通常需要 VIP。
 #!author=Fabio
 #!icon=https://v.qq.com/favicon.ico
 
