@@ -7,7 +7,7 @@
 // 原理：会员中心是 WebView，请求 vip.video.qq.com 时 Cookie 带全套登录凭据，拦截保存；
 //       签到前用 refresh_token 调 Account/Refresh 换新 vusession（只有约 2 小时寿命）。
 
-const VERSION = "v12";
+const VERSION = "v13";
 const KEY_COOKIE = "tenvideo_cookie";
 const KEY_UA = "tenvideo_ua";
 const REFRESH_URL = "https://pbaccess.video.qq.com/trpc.anywhere_door.account.Account/Refresh?vplatform=5";
@@ -66,6 +66,16 @@ if (typeof $request !== "undefined" && $request && $request.url && /video\.qq\.c
   if (!CAPTURE_ON) { done({}); }
   else {
   const headers = $request.headers || {};
+  const host = $request.url.split("/")[2] || "";
+  if (/pbaccess|access/.test(host)) {
+    console.log("[tenvideo] " + VERSION + " seen " + host + $request.url.split("?")[0].split(host)[1]);
+    if (/auth_refresh/.test($request.url)) {
+      const hadAuth = !!read("tenvideo_auth_refresh_url");
+      write($request.url, "tenvideo_auth_refresh_url");
+      if (!hadAuth) notify("腾讯视频签到", "续期凭据已获取", "auth_refresh 已保存，之后每天会自动续期签到");
+      console.log("[tenvideo] " + VERSION + " saved auth_refresh url for replay");
+    }
+  }
   const cookie = headers["Cookie"] || headers["cookie"] || "";
   const ua = headers["User-Agent"] || headers["user-agent"] || "";
   // App/网页自己续期时，把 NewRefresh 请求体存下来，签到时可回放续期
@@ -163,6 +173,28 @@ async function signIn() {
       console.log("[tenvideo] missing refresh fields, fields=" + Object.keys(obj).filter(k=>/session|refresh|token|userid|openid|login/i.test(k)).join(","));
     }
 
+    // 1a) 回放抓到的 auth_refresh 续期（旧网页续期接口）
+    const authUrl = read("tenvideo_auth_refresh_url");
+    if (!refreshed && authUrl) {
+      try {
+        const r = await httpRequest("get", {
+          url: authUrl.replace(/_=\d+/, "_=" + Date.now()),
+          headers: { Cookie: cookie, Referer: "https://v.qq.com/", "User-Agent": ua },
+        });
+        const m = /"vusession"\s*:\s*"([^"]+)"/.exec(r.data || "");
+        const setCookie = (r.response.headers || {})["Set-Cookie"] || (r.response.headers || {})["set-cookie"] || "";
+        const m2 = /vqq_vusession=([^;]+)/.exec(setCookie);
+        const newSess = (m && m[1]) || (m2 && m2[1]);
+        if (newSess) {
+          obj = parseCookie(cookie);
+          const sf = pick(obj, "session").field || "vqq_vusession"; obj[sf] = newSess;
+          cookie = buildCookie(obj); write(cookie, KEY_COOKIE);
+          refreshed = true;
+          console.log("[tenvideo] session refreshed via auth_refresh replay");
+        } else console.log("[tenvideo] auth_refresh replay no session: " + (r.data || "").slice(0, 200));
+      } catch (e) { console.log("[tenvideo] auth_refresh replay failed: " + e); }
+    }
+
     // 1b) Account/Refresh 失败时，回放抓到的 NewRefresh 请求续期
     const webBody = read("tenvideo_refresh_body");
     const webCookie = read("tenvideo_refresh_cookie");
@@ -197,7 +229,7 @@ async function signIn() {
     if (/has check|already|已签到|重复|-2002/.test(text)) notify("腾讯视频签到", "今天已签到", "");
     else if (score && Number(score[1]) > 0) notify("腾讯视频签到", "签到成功", "获得 " + score[1] + " V力值");
     else if (!text.trim() || /未登录|登录|auth|verify/i.test(text)) {
-      if (!refreshed && !webBody) notify("腾讯视频签到", "签到失败：缺续期凭据", "用浏览器打开 v.qq.com 登录同一账号，切桌面版刷新，收到「续期凭据已获取」后再手动运行一次");
+      if (!refreshed && !webBody && !authUrl) notify("腾讯视频签到", "签到失败：缺续期凭据", "用浏览器打开 v.qq.com 登录同一账号，切桌面版刷新，收到「续期凭据已获取」后再手动运行一次");
       else notify("腾讯视频签到", "登录已失效", "打开腾讯视频 App 进会员中心重新抓取，再用浏览器刷新 v.qq.com 补续期凭据");
     }
     else notify("腾讯视频签到", "签到完成", "接口已返回，请到会员中心确认（非 VIP 可能无奖励）");
