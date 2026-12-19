@@ -1,5 +1,5 @@
 #!name=腾讯视频自动签到
-#!desc=两步抓取：App 会员中心抓 Cookie + 浏览器 v.qq.com 桌面版刷新抓续期凭据，每天 14:40 自动续期签到并通知。需要开启 MITM 并信任证书。签到奖励通常需要 VIP。
+#!desc=两步抓取：App 会员中心抓 Cookie + 浏览器 v.qq.com 桌面版刷新抓续期凭据，每天 14:45 自动续期签到并通知。需要开启 MITM 并信任证书。签到奖励通常需要 VIP。
 #!author=Fabio
 #!category=签到
 #!arguments=capture:true
@@ -8,7 +8,7 @@
 [Script]
 腾讯视频抓Cookie = type=http-request, pattern=^https?:\/\/(vip|pbaccess|access|film|activity)\.video\.qq\.com\/, requires-body=true, script-path=https://raw.githubusercontent.com/1271818478/Surge-Modules/main/tenvideo.js?v=13, argument=capture={{{capture}}}, timeout=10
 腾讯视频续期收割 = type=http-response, pattern=^https?:\/\/pbaccess\.video\.qq\.com\/.*(Account\/Refresh|NewRefresh), requires-body=true, script-path=https://raw.githubusercontent.com/1271818478/Surge-Modules/main/tenvideo.js?v=13, argument=capture={{{capture}}}, timeout=10
-腾讯视频签到 = type=cron, cronexp=40 14 * * *, wake-system=true, script-path=https://raw.githubusercontent.com/1271818478/Surge-Modules/main/tenvideo.js?v=13, timeout=60
+腾讯视频签到 = type=cron, cronexp=45 14 * * *, wake-system=true, script-path=https://raw.githubusercontent.com/1271818478/Surge-Modules/main/tenvideo.js?v=13, timeout=60
 
 [MITM]
 hostname = %APPEND% vip.video.qq.com, pbaccess.video.qq.com, access.video.qq.com, film.video.qq.com, activity.video.qq.com, *.video.qq.com, v.qq.com
