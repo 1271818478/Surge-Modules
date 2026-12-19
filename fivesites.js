@@ -1,7 +1,7 @@
 // 五站每日签到 v1 — HDHaven / RE0 / MADREEL / 帧影 / 聚影
 // 抓取模式：手动在各站签到一次，脚本保存签到请求与最新 Cookie
 // 定时模式：每天 00:05 重放签到请求（普通签到，抓到的是什么就重放什么）
-const VERSION = "v1";
+const VERSION = "v2";
 const SITES = [
   { key: "hdhaven", name: "HDHaven", hosts: ["hdhaven.com"] },
   { key: "re0", name: "RE0", hosts: ["re0.me"] },
@@ -15,13 +15,18 @@ const notify = (t, s, b) => { try { $notification.post(t, s || "", b || ""); } c
 const done = (v) => { try { $done(v || {}); } catch (e) {} };
 function load() { try { return JSON.parse($persistentStore.read(STORE) || "{}"); } catch (e) { return {}; } }
 function save(o) { try { $persistentStore.write(JSON.stringify(o), STORE); } catch (e) {} }
-function argCapture() {
+function argVal(name, dflt) {
   try {
     const a = typeof $argument === "string" ? $argument : "";
-    const m = a.match(/capture=(true|false)/);
-    return m ? m[1] === "true" : true;
-  } catch (e) { return true; }
+    const m = a.match(new RegExp(name + "=(true|false)"));
+    return m ? m[1] === "true" : dflt;
+  } catch (e) { return dflt; }
 }
+function argCapture(siteKey) {
+  if (!argVal("capture", true)) return false;
+  return siteKey ? argVal("capture_" + siteKey, true) : true;
+}
+function argEnabled(siteKey) { return argVal("enable_" + siteKey, true); }
 function siteOf(url) {
   try {
     const host = url.replace(/^https?:\/\//, "").split("/")[0].split(":")[0].toLowerCase();
@@ -45,10 +50,9 @@ const CHECKIN_RE = /(checkin|check-in|signin|sign-in|sign_in|daily|attendance|po
 const GAMBLE_RE = /(luck|gamble|random|lottery|赌|运气|幸运)/i;
 
 function capture() {
-  if (!argCapture()) return done({});
   const url = $request.url || "";
   const site = siteOf(url);
-  if (!site) return done({});
+  if (!site || !argCapture(site.key)) return done({});
   const data = load();
   const rec = data[site.key] || {};
   const cookie = headerGet($request.headers, "Cookie");
@@ -116,6 +120,7 @@ async function cronRun() {
   const data = load();
   const lines = [];
   for (const site of SITES) {
+    if (!argEnabled(site.key)) { lines.push(site.name + "：已关闭"); continue; }
     try { lines.push(await signSite(site, data[site.key])); }
     catch (e) { lines.push(site.name + "：失败（" + e.message + "）"); }
   }
