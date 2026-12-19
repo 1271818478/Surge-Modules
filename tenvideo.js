@@ -7,7 +7,7 @@
 // 原理：会员中心是 WebView，请求 vip.video.qq.com 时 Cookie 带全套登录凭据，拦截保存；
 //       签到前用 refresh_token 调 Account/Refresh 换新 vusession（只有约 2 小时寿命）。
 
-const VERSION = "v13";
+const VERSION = "v14";
 const KEY_COOKIE = "tenvideo_cookie";
 const KEY_UA = "tenvideo_ua";
 const REFRESH_URL = "https://pbaccess.video.qq.com/trpc.anywhere_door.account.Account/Refresh?vplatform=5";
@@ -83,6 +83,7 @@ if (typeof $request !== "undefined" && $request && $request.url && /video\.qq\.c
     const hadBody = !!read("tenvideo_refresh_body");
     write($request.body, "tenvideo_refresh_body");
     if (cookie) write(cookie, "tenvideo_refresh_cookie");
+    if (ua) write(ua, "tenvideo_refresh_ua");
     if (!hadBody) notify("腾讯视频签到", "续期凭据已获取", "两步都完成了，之后每天会自动续期签到");
     console.log("[tenvideo] " + VERSION + " saved NewRefresh body for replay");
   }
@@ -202,7 +203,7 @@ async function signIn() {
       try {
         const r = await httpRequest("post", {
           url: "https://pbaccess.video.qq.com/trpc.video_account_login.web_login_trpc.WebLoginTrpc/NewRefresh",
-          headers: { Cookie: webCookie, "Content-Type": "application/json", Referer: "https://v.qq.com/", "User-Agent": ua },
+          headers: { Cookie: webCookie, "Content-Type": "text/plain;charset=utf-8", Origin: "https://v.qq.com", Referer: "https://v.qq.com/", "User-Agent": read("tenvideo_refresh_ua") || ua },
           body: webBody,
         });
         const d = JSON.parse(r.data || "{}"); const data = d.data || d;
