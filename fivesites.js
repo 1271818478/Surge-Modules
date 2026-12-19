@@ -1,7 +1,7 @@
 // 五站每日签到 v1 — HDHaven / RE0 / MADREEL / 帧影 / 聚影
 // 抓取模式：手动在各站签到一次，脚本保存签到请求与最新 Cookie
 // 定时模式：每天 00:05 重放签到请求（普通签到，抓到的是什么就重放什么）
-const VERSION = "v2";
+const VERSION = "v3";
 const SITES = [
   { key: "hdhaven", name: "HDHaven", hosts: ["hdhaven.com"] },
   { key: "re0", name: "RE0", hosts: ["re0.me"] },
@@ -22,11 +22,12 @@ function argVal(name, dflt) {
     return m ? m[1] === "true" : dflt;
   } catch (e) { return dflt; }
 }
+const CN = { hdhaven: "HDHaven", re0: "RE0", madreel: "MADREEL", framehdr: "帧影", jying: "聚影" };
 function argCapture(siteKey) {
-  if (!argVal("capture", true)) return false;
-  return siteKey ? argVal("capture_" + siteKey, true) : true;
+  if (!argVal("抓取总开关", true)) return false;
+  return siteKey ? argVal("抓取_" + CN[siteKey], true) : true;
 }
-function argEnabled(siteKey) { return argVal("enable_" + siteKey, true); }
+function argEnabled(siteKey) { return argVal("签到_" + CN[siteKey], true); }
 function siteOf(url) {
   try {
     const host = url.replace(/^https?:\/\//, "").split("/")[0].split(":")[0].toLowerCase();
