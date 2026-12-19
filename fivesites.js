@@ -17,6 +17,14 @@ function load() { try { return JSON.parse($persistentStore.read(STORE) || "{}");
 function save(o) { try { $persistentStore.write(JSON.stringify(o), STORE); } catch (e) {} }
 function argVal(name, dflt) {
   try {
+    if (typeof $argument === "object" && $argument !== null) {
+      // Loon: argument 数组按顺序对应 [抓取总开关, 每站抓取...] 或 [每站签到...]
+      const order = name === "抓取总开关" ? 0
+        : name.startsWith("抓取_") ? 1 + ["HDHaven","RE0","MADREEL","帧影","聚影"].indexOf(name.slice(3))
+        : ["HDHaven","RE0","MADREEL","帧影","聚影"].indexOf(name.slice(3));
+      const v = Array.isArray($argument) ? $argument[order] : $argument[name];
+      return v === undefined ? dflt : v === true || v === "true";
+    }
     const a = typeof $argument === "string" ? $argument : "";
     const m = a.match(new RegExp(name + "=(true|false)"));
     return m ? m[1] === "true" : dflt;
