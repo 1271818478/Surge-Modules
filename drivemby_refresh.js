@@ -1,3 +1,4 @@
+const VERSION = "v1";
 /*
  * Drivemby 指定目录刷新 - Surge 识别转存
  *

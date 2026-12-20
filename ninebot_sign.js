@@ -1,3 +1,4 @@
+const VERSION = "v1";
 /*
  * 九号出行每日自动签到（Surge）
  *

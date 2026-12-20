@@ -1,5 +1,5 @@
 #!name=Drivemby 指定目录自动刷新（正式版）
-#!desc=识别 115 / 光鸭分享转存成功后，自动刷新 Drivemby 指定目录。token 只保存在本机模块参数中，不要发给任何人。
+#!desc=v1 识别 115 / 光鸭分享转存成功后，自动刷新 Drivemby 指定目录。token 只保存在本机模块参数中，不要发给任何人。
 #!system=ios
 #!author=Jack
 #!arguments=token

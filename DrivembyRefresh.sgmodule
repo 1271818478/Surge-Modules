@@ -1,5 +1,5 @@
 #!name=Drivemby 指定目录自动刷新
-#!desc=识别 115 / 光鸭转存成功请求后，刷新 Drivemby 指定目录。默认 discover 模式只记录接口路径，不触发刷新；确认接口后再改 active 并填写 token。
+#!desc=v1 识别 115 / 光鸭转存成功请求后，刷新 Drivemby 指定目录。默认 discover 模式只记录接口路径，不触发刷新；确认接口后再改 active 并填写 token。
 #!system=ios
 #!author=Jack
 
