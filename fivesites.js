@@ -1,7 +1,7 @@
 // 五站每日签到 v1 — HDHaven / RE0 / MADREEL / 帧影 / 聚影
 // 抓取模式：手动在各站签到一次，脚本保存签到请求与最新 Cookie
 // 定时模式：每天 00:05 重放签到请求（普通签到，抓到的是什么就重放什么）
-const VERSION = "v6";
+const VERSION = "v7";
 const SITES = [
   { key: "hdhaven", name: "HDHaven", hosts: ["hdhaven.com"] },
   { key: "re0", name: "RE0", hosts: ["re0.me"] },
@@ -73,7 +73,8 @@ function capture() {
   if (auth && auth !== rec.auth) { rec.auth = auth; changed = true; }
   const method = ($request.method || "GET").toUpperCase();
   const body = $request.body || "";
-  const looksCheckin = CHECKIN_RE.test(url) && !GAMBLE_RE.test(url + " " + body);
+  console.log(`[fivesites ${VERSION}] seen ${site.name} ${method} ${url.split("?")[0]}`);
+  const looksCheckin = (CHECKIN_RE.test(url) || /签到|打卡/.test(body)) && !GAMBLE_RE.test(url + " " + body);
   if (looksCheckin && (method === "POST" || /checkin|signin/i.test(url))) {
     const req = { url, method, body, ts: Date.now() };
     if (JSON.stringify(req) !== JSON.stringify(rec.req || {})) {
