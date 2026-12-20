@@ -1,7 +1,7 @@
 // 五站每日签到 v1 — HDHaven / RE0 / MADREEL / 帧影 / 聚影
 // 抓取模式：手动在各站签到一次，脚本保存签到请求与最新 Cookie
 // 定时模式：每天 00:05 重放签到请求（普通签到，抓到的是什么就重放什么）
-const VERSION = "v11";
+const VERSION = "v12";
 const SITES = [
   { key: "hdhaven", name: "HDHaven", hosts: ["hdhaven.com"] },
   { key: "re0", name: "RE0", hosts: ["re0.me"] },
@@ -74,7 +74,7 @@ function capture() {
   const method = ($request.method || "GET").toUpperCase();
   const body = $request.body || "";
   console.log(`[fivesites ${VERSION}] seen ${site.name} ${method} ${url.split("?")[0]} cookieLen=${cookie.length} savedCookieLen=${(rec.cookie||"").length}`);
-  const looksCheckin = (CHECKIN_RE.test(url) || /签到|打卡/.test(body)) && !GAMBLE_RE.test(url + " " + body) && !/(stats|init|bonus|assets|\.js|\.css|calendar|history|list)/i.test(url);
+  const looksCheckin = (CHECKIN_RE.test(url) || /签到|打卡/.test(body) || (site.key === "re0" && method === "POST" && /\/manager\/account/.test(url))) && !GAMBLE_RE.test(url + " " + body) && !/(stats|init|bonus|assets|\.js|\.css|calendar|history|list)/i.test(url);
   if (looksCheckin && (method === "POST" || /checkin|signin/i.test(url))) {
     const req = { url, method, body, ts: Date.now() };
     if (JSON.stringify(req) !== JSON.stringify(rec.req || {})) {
