@@ -1,7 +1,7 @@
 // 五站每日签到 v1 — HDHaven / RE0 / MADREEL / 帧影 / 聚影
 // 抓取模式：手动在各站签到一次，脚本保存签到请求与最新 Cookie
 // 定时模式：每天 00:05 重放签到请求（普通签到，抓到的是什么就重放什么）
-const VERSION = "v8";
+const VERSION = "v9";
 const SITES = [
   { key: "hdhaven", name: "HDHaven", hosts: ["hdhaven.com"] },
   { key: "re0", name: "RE0", hosts: ["re0.me"] },
@@ -83,7 +83,7 @@ function capture() {
       notify("五站签到", site.name + " 签到请求已抓取", "之后每天 00:05 自动签到");
     }
   }
-  if (changed) { data[site.key] = rec; save(data); }
+  if (changed) { data[site.key] = rec; save(data); if (cookie && !rec.notifiedCookie) { rec.notifiedCookie = 1; data[site.key] = rec; save(data); notify("五站签到", site.name + " Cookie 已抓取", "手动签到一次抓签到请求后即可自动签到"); } }
   done({});
 }
 
