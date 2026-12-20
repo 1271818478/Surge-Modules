@@ -1,5 +1,5 @@
 #!name=腾讯视频自动签到
-#!desc=v17 两步抓取：App 会员中心抓 Cookie + 浏览器 v.qq.com 桌面版刷新抓续期凭据，每天 08:05 自动续期签到并通知。需要开启 MITM 并信任证书。签到奖励通常需要 VIP。
+#!desc=v18 两步抓取：App 会员中心抓 Cookie + 浏览器 v.qq.com 桌面版刷新抓续期凭据，每天 00:10 自动续期签到并通知。需要开启 MITM 并信任证书。签到奖励通常需要 VIP。
 #!author=Fabio
 #!icon=https://v.qq.com/favicon.ico
 
@@ -7,9 +7,9 @@
 capture = switch, true, tag=抓取Cookie开关, desc=打开后进腾讯视频 App 会员中心自动抓取登录信息；抓到后可关掉，签到不受影响
 
 [Script]
-http-request ^https?:\/\/(vip|pbaccess|access|film|activity)\.video\.qq\.com\/ script-path=https://raw.githubusercontent.com/1271818478/Surge-Modules/main/tenvideo.js?v=17, tag=腾讯视频抓Cookie, argument=capture={capture}, timeout=10
-http-response ^https?:\/\/pbaccess\.video\.qq\.com\/.*(Account\/Refresh|NewRefresh) script-path=https://raw.githubusercontent.com/1271818478/Surge-Modules/main/tenvideo.js?v=17, tag=腾讯视频续期收割, argument=capture={capture}, requires-body=true, timeout=10
-cron "5 8 * * *" script-path=https://raw.githubusercontent.com/1271818478/Surge-Modules/main/tenvideo.js?v=17, tag=腾讯视频签到, timeout=60
+http-request ^https?:\/\/(vip|pbaccess|access|film|activity)\.video\.qq\.com\/ script-path=https://raw.githubusercontent.com/1271818478/Surge-Modules/main/tenvideo.js?v=18, tag=腾讯视频抓Cookie, argument=capture={capture}, timeout=10
+http-response ^https?:\/\/pbaccess\.video\.qq\.com\/.*(Account\/Refresh|NewRefresh) script-path=https://raw.githubusercontent.com/1271818478/Surge-Modules/main/tenvideo.js?v=18, tag=腾讯视频续期收割, argument=capture={capture}, requires-body=true, timeout=10
+cron "10 0 * * *" script-path=https://raw.githubusercontent.com/1271818478/Surge-Modules/main/tenvideo.js?v=18, tag=腾讯视频签到, timeout=60
 
 [MitM]
 hostname = vip.video.qq.com, pbaccess.video.qq.com, access.video.qq.com, film.video.qq.com, activity.video.qq.com, *.video.qq.com, v.qq.com
