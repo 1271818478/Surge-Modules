@@ -7,7 +7,7 @@
 // 原理：会员中心是 WebView，请求 vip.video.qq.com 时 Cookie 带全套登录凭据，拦截保存；
 //       签到前用 refresh_token 调 Account/Refresh 换新 vusession（只有约 2 小时寿命）。
 
-const VERSION = "v16";
+const VERSION = "v17";
 const KEY_COOKIE = "tenvideo_cookie";
 const KEY_UA = "tenvideo_ua";
 const REFRESH_URL = "https://pbaccess.video.qq.com/trpc.anywhere_door.account.Account/Refresh?vplatform=5";
@@ -61,8 +61,14 @@ const ARG_OFF = typeof $argument !== "undefined" && $argument && /capture=(false
 const STORE_VAL = read("tenvideo_capture_on");
 const CAPTURE_ON = !ARG_OFF && (STORE_VAL === null || STORE_VAL === undefined || STORE_VAL === "1");
 
+const IS_PANEL = typeof $trigger !== "undefined";
+if (IS_PANEL && $trigger !== "button") {
+  done({ title: "腾讯视频签到", content: "点按钮立即签到 · 每天08:05自动", icon: "checkmark.seal.fill", "icon-color": "#07C160" });
+} else if (IS_PANEL) {
+  signIn(true);
+}
 // ---------- 抓 Cookie 模式（打开 App 进会员中心触发） ----------
-if (typeof $request !== "undefined" && $request && $request.url && /video\.qq\.com/.test($request.url)) {
+if (!IS_PANEL && typeof $request !== "undefined" && $request && $request.url && /video\.qq\.com/.test($request.url)) {
   if (!CAPTURE_ON) { done({}); }
   else {
   const headers = $request.headers || {};
@@ -132,7 +138,7 @@ if (typeof $request !== "undefined" && $request && $request.url && /video\.qq\.c
   }
   done({});
   }
-} else {
+} else if (!IS_PANEL) {
   signIn();
 }
 
@@ -145,7 +151,7 @@ function httpRequest(method, options) {
   });
 }
 
-async function signIn() {
+async function signIn(panel) {
   let cookie = read(KEY_COOKIE);
   console.log("[tenvideo] " + VERSION + " 手动/定时运行，Cookie状态：" + (cookie ? "已有（长度" + cookie.length + "），开始签到" : "还没有，请先打开抓取开关进腾讯视频 App 会员中心"));
   if (!cookie) notify("腾讯视频签到", "还没有 Cookie", "打开抓取开关，进腾讯视频 App → 我的 → 视频VIP 会员中心");
@@ -266,5 +272,6 @@ async function signIn() {
   } catch (e) {
     notify("腾讯视频签到", "签到失败", String(e).slice(0, 120));
   }
-  done();
+  if (panel) done({ title: "腾讯视频签到", content: "已执行，看通知结果 · 每天08:05自动", icon: "checkmark.seal.fill", "icon-color": "#07C160" });
+  else done();
 }

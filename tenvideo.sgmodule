@@ -1,14 +1,20 @@
 #!name=腾讯视频自动签到
-#!desc=v16 两步抓取：App 会员中心抓 Cookie + 浏览器 v.qq.com 桌面版刷新抓续期凭据，每天 08:05 自动续期签到并通知。需要开启 MITM 并信任证书。签到奖励通常需要 VIP。
+#!desc=v17 两步抓取：App 会员中心抓 Cookie + 浏览器 v.qq.com 桌面版刷新抓续期凭据，每天 08:05 自动续期签到并通知。需要开启 MITM 并信任证书。签到奖励通常需要 VIP。
 #!author=Fabio
 #!category=签到
 #!arguments=capture:true
 #!arguments-desc=抓取Cookie开关：打开后，进腾讯视频 App 会员中心自动抓取登录信息；抓到后可关掉，签到不受影响。
 
 [Script]
-腾讯视频抓Cookie = type=http-request, pattern=^https?:\/\/(vip|pbaccess|access|film|activity)\.video\.qq\.com\/, requires-body=true, script-path=https://raw.githubusercontent.com/1271818478/Surge-Modules/main/tenvideo.js?v=16, argument=capture={{{capture}}}, timeout=10
-腾讯视频续期收割 = type=http-response, pattern=^https?:\/\/pbaccess\.video\.qq\.com\/.*(Account\/Refresh|NewRefresh), requires-body=true, script-path=https://raw.githubusercontent.com/1271818478/Surge-Modules/main/tenvideo.js?v=16, argument=capture={{{capture}}}, timeout=10
-腾讯视频签到 = type=cron, cronexp=5 8 * * *, wake-system=true, script-path=https://raw.githubusercontent.com/1271818478/Surge-Modules/main/tenvideo.js?v=16, timeout=60
+腾讯视频抓Cookie = type=http-request, pattern=^https?:\/\/(vip|pbaccess|access|film|activity)\.video\.qq\.com\/, requires-body=true, script-path=https://raw.githubusercontent.com/1271818478/Surge-Modules/main/tenvideo.js?v=17, argument=capture={{{capture}}}, timeout=10
+腾讯视频续期收割 = type=http-response, pattern=^https?:\/\/pbaccess\.video\.qq\.com\/.*(Account\/Refresh|NewRefresh), requires-body=true, script-path=https://raw.githubusercontent.com/1271818478/Surge-Modules/main/tenvideo.js?v=17, argument=capture={{{capture}}}, timeout=10
+腾讯视频签到 = type=cron, cronexp=5 8 * * *, wake-system=true, script-path=https://raw.githubusercontent.com/1271818478/Surge-Modules/main/tenvideo.js?v=17, timeout=60
+
+[Panel]
+腾讯视频签到 = script-name=腾讯视频签到面板, update-interval=86400
+
+[Script]
+腾讯视频签到面板 = type=generic, timeout=60, script-path=https://raw.githubusercontent.com/1271818478/Surge-Modules/main/tenvideo.js?v=17
 
 [MITM]
 hostname = %APPEND% vip.video.qq.com, pbaccess.video.qq.com, access.video.qq.com, film.video.qq.com, activity.video.qq.com, *.video.qq.com, v.qq.com
