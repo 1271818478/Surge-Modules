@@ -1,7 +1,7 @@
-// 五站每日签到 v15 — HDHaven / RE0 / MADREEL / 帧影 / 聚影
+// 五站每日签到 v16 — HDHaven / RE0 / MADREEL / 帧影 / 聚影
 // 抓取模式：手动在各站签到一次，脚本保存签到请求与最新 Cookie
 // 定时模式：每天 00:05 重放签到请求（普通签到，抓到的是什么就重放什么）
-const VERSION = "v15";
+const VERSION = "v16";
 const SITES = [
   { key: "hdhaven", name: "HDHaven", hosts: ["hdhaven.com"] },
   { key: "re0", name: "RE0", hosts: ["re0.me", "www.re0.me", "api.re0.me"] },
@@ -36,7 +36,7 @@ function argEnabled(siteKey) { return argVal("签到_" + CN[siteKey], true); }
 function siteOf(url) {
   try {
     const host = url.replace(/^https?:\/\//, "").split("/")[0].split(":")[0].toLowerCase();
-    return SITES.find((s) => s.hosts.includes(host) || (s.key === "re0" && host.endsWith(".re0.me"))) || null;
+    return SITES.find((s) => s.hosts.includes(host) || (s.key === "re0" && host.endsWith(".re0.me") && !/^(umami|analytics|stats|track)\./.test(host))) || null;
   } catch (e) { return null; }
 }
 function headerGet(headers, name) {
@@ -73,9 +73,9 @@ function capture() {
   if (auth && auth !== rec.auth) { rec.auth = auth; changed = true; }
   const method = ($request.method || "GET").toUpperCase();
   const extraHeaders = {};
-  ["Referer","Origin","X-Requested-With","Content-Type","X-CSRF-Token","X-Csrf-Token"].forEach((h)=>{ const v=headerGet($request.headers,h); if(v) extraHeaders[h]=v; });
+  ["Referer","Origin","X-Requested-With","Content-Type","X-CSRF-Token","X-Csrf-Token","Next-Action","Next-Router-State-Tree","RSC","Next-Router-Prefetch"].forEach((h)=>{ const v=headerGet($request.headers,h); if(v) extraHeaders[h]=v; });
   const body = $request.body || "";
-  console.log(`[fivesites ${VERSION}] seen ${site.name} ${method} ${url.split("?")[0]} cookieLen=${cookie.length} savedCookieLen=${(rec.cookie||"").length}` + (site.key === "re0" && method === "POST" ? " body=" + String(body).slice(0, 120) : ""));
+  console.log(`[fivesites ${VERSION}] seen ${site.name} ${method} ${url.split("?")[0]} cookieLen=${cookie.length} savedCookieLen=${(rec.cookie||"").length}` + (site.key === "re0" && method === "POST" ? " body=" + String(body).slice(0, 200) + " nextAction=" + (extraHeaders["Next-Action"] || "") : ""));
   let decodedBody = body; try { decodedBody = decodeURIComponent(body.replace(/\+/g, " ")); } catch (e) {}
   const pathOnly = url.split("?")[0];
   const explicitPath = /(checkin|check-in|signin|sign-in|sign_in|attendance)/i.test(pathOnly);
