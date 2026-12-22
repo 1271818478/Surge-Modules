@@ -1,10 +1,10 @@
-// 五站每日签到 v14 — HDHaven / RE0 / MADREEL / 帧影 / 聚影
+// 五站每日签到 v15 — HDHaven / RE0 / MADREEL / 帧影 / 聚影
 // 抓取模式：手动在各站签到一次，脚本保存签到请求与最新 Cookie
 // 定时模式：每天 00:05 重放签到请求（普通签到，抓到的是什么就重放什么）
-const VERSION = "v14";
+const VERSION = "v15";
 const SITES = [
   { key: "hdhaven", name: "HDHaven", hosts: ["hdhaven.com"] },
-  { key: "re0", name: "RE0", hosts: ["re0.me"] },
+  { key: "re0", name: "RE0", hosts: ["re0.me", "www.re0.me", "api.re0.me"] },
   { key: "madreel", name: "MADREEL", hosts: ["m.dian115.com", "dian115.com"] },
   { key: "framehdr", name: "帧影", hosts: ["framehdr.com"] },
   { key: "jying", name: "聚影", hosts: ["www.jying.top", "jying.top"] },
@@ -36,7 +36,7 @@ function argEnabled(siteKey) { return argVal("签到_" + CN[siteKey], true); }
 function siteOf(url) {
   try {
     const host = url.replace(/^https?:\/\//, "").split("/")[0].split(":")[0].toLowerCase();
-    return SITES.find((s) => s.hosts.includes(host)) || null;
+    return SITES.find((s) => s.hosts.includes(host) || (s.key === "re0" && host.endsWith(".re0.me"))) || null;
   } catch (e) { return null; }
 }
 function headerGet(headers, name) {
@@ -82,9 +82,9 @@ function capture() {
   const bodySays = /(签到|打卡|checkin|signin|daily.?sign)/i.test(decodedBody);
   // RE0 签到是同页弹窗（AJAX），不跳新页面，接口 URL/Body 可能不带签到关键词：
   // RE0 的 POST 只要不是登录/安全握手/验证码，就按签到请求抓取
-  const re0Ok = site.key === "re0" && method === "POST" && !/(login|auth|captcha|verify|security|handshake|token|password)/i.test(url + " " + decodedBody);
+  const re0Ok = site.key === "re0" && !/(login|auth|captcha|verify|security|handshake|token|password|\.js|\.css|\.png|\.jpg|\.svg|\.woff|favicon)/i.test(url + " " + decodedBody) && (method === "POST" || /(sign|check|daily|point|reward|bonus|account|user)/i.test(url));
   const looksCheckin = (explicitPath || bodySays || re0Ok) && !GAMBLE_RE.test(url + " " + decodedBody) && !/(stats|init|bonus|assets|\.js|\.css|calendar|history|list|\.php$)/i.test(pathOnly);
-  if (looksCheckin && (method === "POST" || explicitPath)) {
+  if (looksCheckin && (method === "POST" || explicitPath || site.key === "re0")) {
     const req = { url, method, body, headers: extraHeaders, ts: Date.now() };
     if (JSON.stringify(req) !== JSON.stringify(rec.req || {})) {
       rec.req = req; changed = true;
