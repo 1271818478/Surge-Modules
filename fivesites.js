@@ -1,7 +1,7 @@
-// 五站每日签到 v16 — HDHaven / RE0 / MADREEL / 帧影 / 聚影
+// 五站每日签到 v17 — HDHaven / RE0 / MADREEL / 帧影 / 聚影
 // 抓取模式：手动在各站签到一次，脚本保存签到请求与最新 Cookie
 // 定时模式：每天 00:05 重放签到请求（普通签到，抓到的是什么就重放什么）
-const VERSION = "v16";
+const VERSION = "v17";
 const SITES = [
   { key: "hdhaven", name: "HDHaven", hosts: ["hdhaven.com"] },
   { key: "re0", name: "RE0", hosts: ["re0.me", "www.re0.me", "api.re0.me"] },
@@ -83,7 +83,7 @@ function capture() {
   // RE0 签到是同页弹窗（AJAX），不跳新页面，接口 URL/Body 可能不带签到关键词：
   // RE0 的 POST 只要不是登录/安全握手/验证码，就按签到请求抓取
   const re0Ok = site.key === "re0" && !/(login|auth|captcha|verify|security|handshake|token|password|\.js|\.css|\.png|\.jpg|\.svg|\.woff|favicon)/i.test(url + " " + decodedBody) && (method === "POST" || /(sign|check|daily|point|reward|bonus|account|user)/i.test(url));
-  const looksCheckin = (explicitPath || bodySays || re0Ok) && !GAMBLE_RE.test(url + " " + decodedBody) && !/(stats|init|bonus|assets|\.js|\.css|calendar|history|list|\.php$)/i.test(pathOnly);
+  const looksCheckin = (explicitPath || bodySays || re0Ok) && !GAMBLE_RE.test(url + " " + decodedBody) && !/(stats|init|bonus|assets|\.js|\.css|calendar|history|list)/i.test(pathOnly);
   if (looksCheckin && (method === "POST" || explicitPath || site.key === "re0")) {
     const req = { url, method, body, headers: extraHeaders, ts: Date.now() };
     if (JSON.stringify(req) !== JSON.stringify(rec.req || {})) {
