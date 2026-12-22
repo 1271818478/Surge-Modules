@@ -1,7 +1,7 @@
-// 五站每日签到 v12 — HDHaven / RE0 / MADREEL / 帧影 / 聚影
+// 五站每日签到 v13 — HDHaven / RE0 / MADREEL / 帧影 / 聚影
 // 抓取模式：手动在各站签到一次，脚本保存签到请求与最新 Cookie
 // 定时模式：每天 00:05 重放签到请求（普通签到，抓到的是什么就重放什么）
-const VERSION = "v12";
+const VERSION = "v13";
 const SITES = [
   { key: "hdhaven", name: "HDHaven", hosts: ["hdhaven.com"] },
   { key: "re0", name: "RE0", hosts: ["re0.me"] },
@@ -72,11 +72,18 @@ function capture() {
   const auth = headerGet($request.headers, "Authorization");
   if (auth && auth !== rec.auth) { rec.auth = auth; changed = true; }
   const method = ($request.method || "GET").toUpperCase();
+  const extraHeaders = {};
+  ["Referer","Origin","X-Requested-With","Content-Type","X-CSRF-Token","X-Csrf-Token"].forEach((h)=>{ const v=headerGet($request.headers,h); if(v) extraHeaders[h]=v; });
   const body = $request.body || "";
   console.log(`[fivesites ${VERSION}] seen ${site.name} ${method} ${url.split("?")[0]} cookieLen=${cookie.length} savedCookieLen=${(rec.cookie||"").length}`);
-  const looksCheckin = (CHECKIN_RE.test(url) || /签到|打卡/.test(body) || (site.key === "re0" && method === "POST" && /\/manager\/account/.test(url))) && !GAMBLE_RE.test(url + " " + body) && !/(stats|init|bonus|assets|\.js|\.css|calendar|history|list)/i.test(url);
-  if (looksCheckin && (method === "POST" || /checkin|signin/i.test(url))) {
-    const req = { url, method, body, ts: Date.now() };
+  let decodedBody = body; try { decodedBody = decodeURIComponent(body.replace(/\+/g, " ")); } catch (e) {}
+  const pathOnly = url.split("?")[0];
+  const explicitPath = /(checkin|check-in|signin|sign-in|sign_in|attendance)/i.test(pathOnly);
+  const bodySays = /(签到|打卡|checkin|signin|daily.?sign)/i.test(decodedBody);
+  const re0Ok = site.key === "re0" && method === "POST" && /\/manager\/account/.test(url) && bodySays;
+  const looksCheckin = (explicitPath || bodySays || re0Ok) && !GAMBLE_RE.test(url + " " + decodedBody) && !/(stats|init|bonus|assets|\.js|\.css|calendar|history|list|\.php$)/i.test(pathOnly);
+  if (looksCheckin && (method === "POST" || explicitPath)) {
+    const req = { url, method, body, headers: extraHeaders, ts: Date.now() };
     if (JSON.stringify(req) !== JSON.stringify(rec.req || {})) {
       rec.req = req; changed = true;
       console.log(`[fivesites ${VERSION}] captured checkin request for ${site.name}: ${method} ${url} bodyLen=${body.length} cookieLen=${(rec.cookie || "").length}`);
@@ -90,7 +97,7 @@ function capture() {
 
 function httpReq(opts) {
   return new Promise((resolve) => {
-    const cb = (err, resp, data) => resolve({ err, status: resp ? (resp.status || resp.statusCode) : 0, body: data || "" });
+    const cb = (err, resp, data) => resolve({ err, status: resp ? (resp.status || resp.statusCode) : 0, headers: resp ? (resp.headers || {}) : {}, body: data || "" });
     if (isLoon) {
       const o = { url: opts.url, headers: opts.headers, body: opts.body };
       if (opts.method === "POST") $httpClient.post(o, cb); else $httpClient.get(o, cb);
@@ -103,20 +110,34 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function signSite(site, rec) {
   if (!rec || !rec.req) return site.name + "：未抓取，请手动签到一次";
-  const headers = { "User-Agent": rec.ua || "Mozilla/5.0", "Cookie": rec.cookie || "" };
+  const headers = Object.assign({}, rec.req.headers || {}, { "User-Agent": rec.ua || "Mozilla/5.0", "Cookie": rec.cookie || "" });
+  if (!headers["Referer"] && !headers["referer"]) { try { headers["Referer"] = new URL(rec.req.url).origin + "/"; } catch (e) {} }
+  if (!headers["Origin"] && !headers["origin"] && rec.req.method === "POST") { try { headers["Origin"] = new URL(rec.req.url).origin; } catch (e) {} }
   if (rec.auth) headers["Authorization"] = rec.auth;
-  if (rec.req.body) headers["Content-Type"] = rec.req.body.trim().startsWith("{") ? "application/json" : "application/x-www-form-urlencoded";
+  if (rec.req.body && !headers["Content-Type"]) headers["Content-Type"] = rec.req.body.trim().startsWith("{") ? "application/json" : "application/x-www-form-urlencoded";
+  // 先访问首页刷新会话 Cookie（HDHaven/MADREEL 网络环境变化时尤其需要）
+  try {
+    const warm = await httpReq({ url: new URL(rec.req.url).origin + "/", method: "GET", headers: { "User-Agent": headers["User-Agent"], "Cookie": headers["Cookie"] } });
+    const sc = headerGet(warm.headers, "Set-Cookie");
+    if (sc) headers["Cookie"] = mergeCookie(headers["Cookie"], sc.split(/,(?=[^;]+?=)/).map((x)=>x.split(";")[0]).join("; "));
+    console.log(`[fivesites ${VERSION}] ${site.name} warmup status=${warm.status}`);
+  } catch (e) {}
   let last = "";
   for (let i = 0; i < 4; i++) {
     const r = await httpReq({ url: rec.req.url, method: rec.req.method, headers, body: rec.req.body || undefined });
     const text = String(r.body || "").slice(0, 300);
     console.log(`[fivesites ${VERSION}] ${site.name} attempt ${i + 1} status=${r.status} body=${text.replace(/\s+/g, " ").slice(0, 160)}`);
     if (r.err) { last = "网络错误"; await sleep(3000); continue; }
-    if (r.status === 401 || r.status === 403 || /登录|login|unauthor/i.test(text)) return site.name + "：登录已失效，请手动登录签到一次";
+    if (/SESSION_VERIFY_REQUIRED|人机验证|完成.*验证/.test(text)) return site.name + "：需人机验证，请手动打开该站完成验证并签到一次重新抓取";
+    if (r.status === 401 || r.status === 403 || /未登录|请先登录|unauthor/i.test(text)) return site.name + "：登录已失效，请手动登录签到一次重新抓取";
+    if (r.status === 404) return site.name + "：抓到的签到接口已失效(404)，请手动签到一次重新抓取";
     if (/已签到|已经签到|already/i.test(text)) return site.name + "：今日已签到";
     if (r.status >= 200 && r.status < 300) {
-      const m = text.match(/(\+?\d+)\s*(积分|经验|points)/i);
-      return site.name + "：签到成功" + (m ? " +" + m[1].replace("+", "") : "");
+      if (/签到成功|success|\"code\"\s*:\s*0|\"status\"\s*:\s*\"ok\"/i.test(text)) {
+        const m = text.match(/(\+?\d+)\s*(积分|经验|points)/i);
+        return site.name + "：签到成功" + (m ? " +" + m[1].replace("+", "") : "");
+      }
+      return site.name + "：已请求但未确认成功，请手动核对今日是否已签";
     }
     last = "HTTP " + r.status;
     await sleep(3000);
