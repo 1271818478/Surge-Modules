@@ -1,7 +1,7 @@
-// 五站每日签到 v13 — HDHaven / RE0 / MADREEL / 帧影 / 聚影
+// 五站每日签到 v14 — HDHaven / RE0 / MADREEL / 帧影 / 聚影
 // 抓取模式：手动在各站签到一次，脚本保存签到请求与最新 Cookie
 // 定时模式：每天 00:05 重放签到请求（普通签到，抓到的是什么就重放什么）
-const VERSION = "v13";
+const VERSION = "v14";
 const SITES = [
   { key: "hdhaven", name: "HDHaven", hosts: ["hdhaven.com"] },
   { key: "re0", name: "RE0", hosts: ["re0.me"] },
@@ -75,12 +75,14 @@ function capture() {
   const extraHeaders = {};
   ["Referer","Origin","X-Requested-With","Content-Type","X-CSRF-Token","X-Csrf-Token"].forEach((h)=>{ const v=headerGet($request.headers,h); if(v) extraHeaders[h]=v; });
   const body = $request.body || "";
-  console.log(`[fivesites ${VERSION}] seen ${site.name} ${method} ${url.split("?")[0]} cookieLen=${cookie.length} savedCookieLen=${(rec.cookie||"").length}`);
+  console.log(`[fivesites ${VERSION}] seen ${site.name} ${method} ${url.split("?")[0]} cookieLen=${cookie.length} savedCookieLen=${(rec.cookie||"").length}` + (site.key === "re0" && method === "POST" ? " body=" + String(body).slice(0, 120) : ""));
   let decodedBody = body; try { decodedBody = decodeURIComponent(body.replace(/\+/g, " ")); } catch (e) {}
   const pathOnly = url.split("?")[0];
   const explicitPath = /(checkin|check-in|signin|sign-in|sign_in|attendance)/i.test(pathOnly);
   const bodySays = /(签到|打卡|checkin|signin|daily.?sign)/i.test(decodedBody);
-  const re0Ok = site.key === "re0" && method === "POST" && /\/manager\/account/.test(url) && bodySays;
+  // RE0 签到是同页弹窗（AJAX），不跳新页面，接口 URL/Body 可能不带签到关键词：
+  // RE0 的 POST 只要不是登录/安全握手/验证码，就按签到请求抓取
+  const re0Ok = site.key === "re0" && method === "POST" && !/(login|auth|captcha|verify|security|handshake|token|password)/i.test(url + " " + decodedBody);
   const looksCheckin = (explicitPath || bodySays || re0Ok) && !GAMBLE_RE.test(url + " " + decodedBody) && !/(stats|init|bonus|assets|\.js|\.css|calendar|history|list|\.php$)/i.test(pathOnly);
   if (looksCheckin && (method === "POST" || explicitPath)) {
     const req = { url, method, body, headers: extraHeaders, ts: Date.now() };
