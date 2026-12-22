@@ -1,7 +1,7 @@
-// 五站每日签到 v17 — HDHaven / RE0 / MADREEL / 帧影 / 聚影
+// 五站每日签到 v18 — HDHaven / RE0 / MADREEL / 帧影 / 聚影
 // 抓取模式：手动在各站签到一次，脚本保存签到请求与最新 Cookie
 // 定时模式：每天 00:05 重放签到请求（普通签到，抓到的是什么就重放什么）
-const VERSION = "v17";
+const VERSION = "v18";
 const SITES = [
   { key: "hdhaven", name: "HDHaven", hosts: ["hdhaven.com"] },
   { key: "re0", name: "RE0", hosts: ["re0.me", "www.re0.me", "api.re0.me"] },
@@ -111,7 +111,17 @@ function httpReq(opts) {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function signSite(site, rec) {
-  if (!rec || !rec.req) return site.name + "：未抓取，请手动签到一次";
+  if (!rec || !rec.req) {
+    // 已知签到接口兜底：有 Cookie 就能直接重放，不必等手动抓取（帧影今天已签无法再抓）
+    const FALLBACK = {
+      framehdr: { url: "https://framehdr.com/api/checkin.php", method: "POST", body: "" },
+      hdhaven: { url: "https://hdhaven.com/api/account/checkin", method: "POST", body: "" },
+      madreel: { url: "https://m.dian115.com/api/portal/signin", method: "POST", body: "" },
+      jying: { url: "https://www.jying.top/api/app/checkin/do/", method: "POST", body: "" },
+    };
+    if (rec && rec.cookie && FALLBACK[site.key]) rec = Object.assign({}, rec, { req: FALLBACK[site.key] });
+    else return site.name + "：未抓取，请手动签到一次";
+  }
   const headers = Object.assign({}, rec.req.headers || {}, { "User-Agent": rec.ua || "Mozilla/5.0", "Cookie": rec.cookie || "" });
   if (!headers["Referer"] && !headers["referer"]) { try { headers["Referer"] = new URL(rec.req.url).origin + "/"; } catch (e) {} }
   if (!headers["Origin"] && !headers["origin"] && rec.req.method === "POST") { try { headers["Origin"] = new URL(rec.req.url).origin; } catch (e) {} }

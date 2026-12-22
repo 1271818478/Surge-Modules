@@ -1,11 +1,11 @@
 #!name=五站每日签到
-#!desc=v17 HDHaven/RE0/MADREEL/帧影/聚影 普通签到，定时自动签到。首次需手动在各站签到一次抓取请求，之后自动重放。二级菜单：定时/抓取总开关/每站签到开关。
+#!desc=v18 HDHaven/RE0/MADREEL/帧影/聚影 普通签到，定时自动签到。首次需手动在各站签到一次抓取请求，之后自动重放。二级菜单：定时/抓取总开关/每站签到开关。
 #!arguments=定时签到:5 0 * * *,抓取总开关:true,签到_HDHaven:true,签到_RE0:true,签到_MADREEL:true,签到_帧影:true,签到_聚影:true
 #!arguments-desc=定时签到: Cron表达式，默认每天00:05执行（分 时 日 月 周）\n抓取总开关: [抓取] 总开关\n  ├─ true: 开启抓取（首次手动签到时开）\n  └─ false: 关闭抓取（抓完后关）\n签到_HDHaven: [HDHaven] 自动签到开关\n  ├─ true: 按定时签到时间自动签到\n  └─ false: 不签该站\n签到_RE0: [RE0] 自动签到开关\n  ├─ true: 按定时签到时间自动签到\n  └─ false: 不签该站\n签到_MADREEL: [MADREEL] 自动签到开关\n  ├─ true: 按定时签到时间自动签到\n  └─ false: 不签该站\n签到_帧影: [帧影] 自动签到开关\n  ├─ true: 按定时签到时间自动签到\n  └─ false: 不签该站\n签到_聚影: [聚影] 自动签到开关\n  ├─ true: 按定时签到时间自动签到\n  └─ false: 不签该站
 
 [Script]
-五站签到抓取 = type=http-request, pattern=^https://(hdhaven\.com|(?:[a-z0-9-]+\.)?re0\.me|m\.dian115\.com|dian115\.com|framehdr\.com|www\.jying\.top|jying\.top)/, script-path=https://raw.githubusercontent.com/1271818478/Surge-Modules/main/fivesites.js?v=17, argument=抓取总开关={{{抓取总开关}}}, requires-body=true, timeout=10
-五站每日签到 = type=cron, cronexp={{{定时签到}}}, script-path=https://raw.githubusercontent.com/1271818478/Surge-Modules/main/fivesites.js?v=17, argument=签到_HDHaven={{{签到_HDHaven}}}&签到_RE0={{{签到_RE0}}}&签到_MADREEL={{{签到_MADREEL}}}&签到_帧影={{{签到_帧影}}}&签到_聚影={{{签到_聚影}}}, timeout=120, wake-system=1
+五站签到抓取 = type=http-request, pattern=^https://(hdhaven\.com|(?:[a-z0-9-]+\.)?re0\.me|m\.dian115\.com|dian115\.com|framehdr\.com|www\.jying\.top|jying\.top)/, script-path=https://raw.githubusercontent.com/1271818478/Surge-Modules/main/fivesites.js?v=18, argument=抓取总开关={{{抓取总开关}}}, requires-body=true, timeout=10
+五站每日签到 = type=cron, cronexp={{{定时签到}}}, script-path=https://raw.githubusercontent.com/1271818478/Surge-Modules/main/fivesites.js?v=18, argument=签到_HDHaven={{{签到_HDHaven}}}&签到_RE0={{{签到_RE0}}}&签到_MADREEL={{{签到_MADREEL}}}&签到_帧影={{{签到_帧影}}}&签到_聚影={{{签到_聚影}}}, timeout=120, wake-system=1
 
 [MITM]
 hostname = %APPEND% hdhaven.com, *.re0.me, re0.me, m.dian115.com, dian115.com, framehdr.com, www.jying.top, jying.top
