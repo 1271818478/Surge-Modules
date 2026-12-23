@@ -13,10 +13,10 @@ function get(path){return new Promise(res=>{$httpClient.get({url:"https://apiz.t
     body.movies.plays=movies.reduce((a,m)=>a+(m.plays||1),0);
   }
   if(Array.isArray(shows)){
-    body.shows.watched=shows.length;
+    body.shows.watched=shows.length; body.shows.plays=shows.length;
     let ep=0,plays=0;
     for(const s of shows) for(const se of (s.seasons||[])) for(const e of (se.episodes||[])){ep++;plays+=e.plays||1}
-    body.episodes.watched=ep; body.episodes.plays=plays;
+    body.episodes.watched=ep; body.episodes.plays=plays; body.seasons.watched=shows.reduce((a,x)=>a+((x.seasons||[]).length),0);
   }
   body.total_plays=(body.movies.plays||0)+(body.episodes.plays||0);
   $done({body:JSON.stringify(body)});
