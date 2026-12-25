@@ -13,7 +13,7 @@ enable_jying = switch,true,tag=[聚影] 自动签到开关,desc=按定时签到�
 
 [Script]
 http-request ^https://(hdhaven\.com|(?:[a-z0-9-]+\.)?re0\.me|m\.dian115\.com|dian115\.com|framehdr\.com|www\.jying\.top|jying\.top)/ script-path=https://raw.githubusercontent.com/1271818478/Surge-Modules/main/fivesites.js?v=18, requires-body=true, timeout=10, argument=[{captureAll}], tag=五站签到抓取
-cron "{cronExp}" script-path=https://raw.githubusercontent.com/1271818478/Surge-Modules/main/fivesites.js?v=18, argument=[{enable_hdhaven},{enable_re0},{enable_madreel},{enable_framehdr},{enable_jying}], timeout=120, tag=五站每日签到
+cron "5 0 * * *" script-path=https://raw.githubusercontent.com/1271818478/Surge-Modules/main/fivesites.js?v=18, argument=[{enable_hdhaven},{enable_re0},{enable_madreel},{enable_framehdr},{enable_jying}], timeout=120, tag=五站每日签到
 
 [MITM]
 hostname = hdhaven.com, *.re0.me, re0.me, m.dian115.com, dian115.com, framehdr.com, www.jying.top, jying.top
