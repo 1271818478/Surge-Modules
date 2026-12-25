@@ -1,0 +1,3 @@
+p115client
+qrcode
+pillow
